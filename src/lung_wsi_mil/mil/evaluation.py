@@ -1,11 +1,128 @@
 """Original-only inference and validation with exact padding/coordinate alignment."""
 
+import time
+
 import numpy as np
 import torch
+from torch import nn
 
 from lung_wsi_mil.evaluation.metrics import binary_metrics
 from lung_wsi_mil.mil.losses import binary_cross_entropy_loss
 from lung_wsi_mil.mil.training import _prepare_batch, _resolve_device
+
+
+def mc_dropout_predict(
+    model: nn.Module,
+    features: torch.Tensor,
+    *,
+    num_samples: int = 30,
+) -> dict[str, object]:
+    """Run repeated stochastic AMIL inference while keeping other modules in eval mode.
+
+    Returns CPU tensors containing slide-probability samples and attention
+    samples, together with their means, population variance, and elapsed time.
+    Model parameters are never updated, and all module training flags are
+    restored to their original states.
+    """
+    if isinstance(num_samples, bool) or not isinstance(num_samples, int) or num_samples <= 0:
+        raise ValueError("num_samples must be a positive integer.")
+
+    if not isinstance(features, torch.Tensor):
+        raise TypeError("features must be a torch.Tensor.")
+
+    if features.ndim != 2 or features.shape[0] == 0:
+        raise ValueError("features must be a nonempty [N, D] tensor.")
+
+    target_device = _resolve_device(model, None)
+    if features.device != target_device:
+        raise ValueError("features and model parameters must use the same device.")
+
+    dropout_modules = [
+        module
+        for module in model.modules()
+        if isinstance(module, nn.Dropout) and module.p > 0
+    ]
+    if not dropout_modules:
+        raise ValueError("MC Dropout requires at least one Dropout layer with p > 0.")
+
+    module_states = [(module, module.training) for module in model.modules()]
+    probability_samples = []
+    prediction_samples = []
+    attention_samples = []
+    started = time.perf_counter()
+
+    try:
+        model.eval()
+        for module in dropout_modules:
+            module.train()
+
+        with torch.inference_mode():
+            for _ in range(num_samples):
+                output = model(features)
+
+                if not isinstance(output, (tuple, list)) or len(output) != 3:
+                    raise ValueError(
+                        "AMIL must return (probability, prediction, attention)."
+                    )
+
+                probability, prediction, attention = output
+
+                if not isinstance(probability, torch.Tensor) or probability.numel() != 1:
+                    raise ValueError("AMIL must return one probability per WSI.")
+                if not torch.isfinite(probability).all().item():
+                    raise ValueError("MC probability contains NaN or Inf.")
+
+                probability_value = probability.reshape(())
+                if not 0.0 <= float(probability_value.item()) <= 1.0:
+                    raise ValueError("MC probability must be in [0, 1].")
+
+                if not isinstance(prediction, torch.Tensor) or prediction.numel() != 1:
+                    raise ValueError("AMIL must return one binary prediction per WSI.")
+                if (
+                    not torch.isfinite(prediction).all().item()
+                    or float(prediction.item()) not in (0.0, 1.0)
+                ):
+                    raise ValueError("MC prediction must be a finite binary value.")
+
+                if not isinstance(attention, torch.Tensor):
+                    raise TypeError("AMIL attention output must be a tensor.")
+                if attention.shape != (1, features.shape[0]):
+                    raise ValueError("Attention must have shape [1, number_of_patches].")
+                if (
+                    not torch.isfinite(attention).all().item()
+                    or (attention < 0).any().item()
+                    or not torch.allclose(
+                        attention.sum(dim=1),
+                        torch.ones(1, device=attention.device, dtype=attention.dtype),
+                        rtol=0,
+                        atol=1e-5,
+                    )
+                ):
+                    raise ValueError("Attention weights must be finite and sum to one.")
+
+                probability_samples.append(probability_value.detach())
+                prediction_samples.append(prediction.reshape(()).detach())
+                attention_samples.append(attention.squeeze(0).detach())
+
+        probabilities = torch.stack(probability_samples).cpu()
+        predictions = torch.stack(prediction_samples).cpu()
+        attentions = torch.stack(attention_samples).cpu()
+        elapsed = time.perf_counter() - started
+
+    finally:
+        for module, was_training in module_states:
+            module.training = was_training
+
+    return {
+        "probability_samples": probabilities,
+        "prediction_samples": predictions,
+        "attention_samples": attentions,
+        "mean_probability": float(probabilities.mean().item()),
+        "variance_probability": float(probabilities.var(unbiased=False).item()),
+        "mean_attention": attentions.mean(dim=0),
+        "num_samples": num_samples,
+        "inference_time_seconds": float(elapsed),
+    }
 
 
 def evaluate_model(model, dataloader, *, device=None, threshold=0.5, attention_callback=None):

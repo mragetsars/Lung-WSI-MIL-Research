@@ -14,7 +14,7 @@ from lung_wsi_mil.evaluation.metrics import (
     summarize_seed_metrics,
 )
 from lung_wsi_mil.mil.amil import AMIL
-from lung_wsi_mil.mil.evaluation import evaluate_model
+from lung_wsi_mil.mil.evaluation import evaluate_model, mc_dropout_predict
 from tests.test_training import make_batch
 
 
@@ -83,6 +83,84 @@ def test_original_only_collate_retains_one_bag_and_aligned_metadata_per_slide():
     assert batch[5].tolist() == [False, False]
     assert torch.isneginf(batch[0][1, 1]).all()
     assert (batch[1][1, 1] == -1).all()
+
+
+
+def test_mc_dropout_returns_stochastic_samples_and_restores_eval_state():
+    torch.manual_seed(123)
+    model = AMIL(input_dim=2, attention_dim=16, dropout_rate=0.5)
+    model.eval()
+    before = copy.deepcopy(model.state_dict())
+
+    linear = model.attention_hidden[0]
+    dropout = model.attention_hidden[2]
+    observed_states = []
+
+    def capture_mode(module, inputs, output):
+        observed_states.append(
+            (model.training, linear.training, dropout.training, torch.is_grad_enabled())
+        )
+
+    handle = linear.register_forward_hook(capture_mode)
+    try:
+        result = mc_dropout_predict(model, torch.randn(32, 2), num_samples=30)
+    finally:
+        handle.remove()
+
+    assert result["probability_samples"].shape == (30,)
+    assert result["prediction_samples"].shape == (30,)
+    assert result["attention_samples"].shape == (30, 32)
+    assert result["mean_attention"].shape == (32,)
+    assert result["num_samples"] == 30
+    assert result["inference_time_seconds"] >= 0
+
+    assert result["variance_probability"] == pytest.approx(
+        result["probability_samples"].var(unbiased=False).item()
+    )
+    assert result["mean_probability"] == pytest.approx(
+        result["probability_samples"].mean().item()
+    )
+    torch.testing.assert_close(
+        result["mean_attention"],
+        result["attention_samples"].mean(dim=0),
+    )
+    torch.testing.assert_close(
+        result["attention_samples"].sum(dim=1),
+        torch.ones(30),
+        rtol=1e-5,
+        atol=1e-6,
+    )
+
+    assert len(observed_states) == 30
+    assert all(state == (False, False, True, False) for state in observed_states)
+    assert model.training is False
+    assert all(
+        torch.equal(before[key], value)
+        for key, value in model.state_dict().items()
+    )
+
+
+def test_mc_dropout_restores_original_training_mode():
+    model = AMIL(input_dim=2, attention_dim=4, dropout_rate=0.5)
+    model.train()
+    original_states = [module.training for module in model.modules()]
+
+    mc_dropout_predict(model, torch.randn(8, 2), num_samples=3)
+
+    assert [module.training for module in model.modules()] == original_states
+
+
+@pytest.mark.parametrize("num_samples", [0, -1, 1.5, True])
+def test_mc_dropout_rejects_invalid_sample_counts(num_samples):
+    model = AMIL(input_dim=2, attention_dim=4, dropout_rate=0.5)
+    with pytest.raises(ValueError, match="num_samples"):
+        mc_dropout_predict(model, torch.randn(8, 2), num_samples=num_samples)
+
+
+def test_mc_dropout_rejects_models_without_active_dropout():
+    model = AMIL(input_dim=2, attention_dim=4, dropout_rate=0.0)
+    with pytest.raises(ValueError, match="Dropout layer"):
+        mc_dropout_predict(model, torch.randn(8, 2), num_samples=3)
 
 
 def test_evaluation_preserves_parameters_and_training_mode_and_exports_attention():
