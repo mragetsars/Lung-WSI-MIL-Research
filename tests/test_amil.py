@@ -49,6 +49,9 @@ class AMILContractTests(unittest.TestCase):
         self.assertEqual(self.model.input_dim, 1024)
         self.assertEqual(self.model.attention_dim, 128)
         self.assertEqual(self.model.threshold, 0.5)
+        self.assertEqual(defaults['dropout_rate'].default, 0.0)
+        self.assertEqual(self.model.dropout_rate, 0.0)
+        self.assertIsInstance(self.model.attention_hidden[2], nn.Dropout)
         linears = [m for m in self.model.modules() if isinstance(m, nn.Linear)]
         self.assertEqual(
             [(m.in_features, m.out_features) for m in linears], [(1024, 128), (128, 1), (1024, 1)]
@@ -59,6 +62,25 @@ class AMILContractTests(unittest.TestCase):
         self.assertIsInstance(self.model.attention_hidden[1], nn.Tanh)
         self.assertIsInstance(self.model.classifier[0], nn.Linear)
         self.assertIsInstance(self.model.classifier[1], nn.Sigmoid)
+
+    def test_constructor_rejects_invalid_dropout_rates(self):
+        for rate in (-0.01, 1.0, float("nan"), float("inf"), True, "0.5"):
+            with self.subTest(rate=rate), self.assertRaises(ValueError):
+                AMIL(dropout_rate=rate)
+
+    def test_dropout_is_stochastic_in_training_and_disabled_in_evaluation(self):
+        model = AMIL(input_dim=8, attention_dim=4, dropout_rate=0.5)
+        x = torch.randn(128, 8)
+
+        model.train()
+        first = model.attention_hidden(x)
+        second = model.attention_hidden(x)
+        self.assertFalse(torch.equal(first, second))
+
+        model.eval()
+        first = model.attention_hidden(x)
+        second = model.attention_hidden(x)
+        torch.testing.assert_close(first, second)
 
     def test_constructor_rejects_invalid_dimensions_heads_and_thresholds(self):
         for kwargs in (

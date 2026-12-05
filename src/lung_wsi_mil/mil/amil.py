@@ -1,5 +1,7 @@
 """Single-bag attention MIL with a probability, prediction, and attention output."""
 
+import math
+
 import torch
 import torch.nn as nn
 
@@ -14,6 +16,7 @@ class AMIL(nn.Module):
         k: int = 1,
         threshold: float = 0.5,
         initialization: str = "xavier",
+        dropout_rate: float = 0.0,
     ):
         super().__init__()
 
@@ -29,15 +32,25 @@ class AMIL(nn.Module):
         if not 0.0 <= threshold <= 1.0:
             raise ValueError("threshold must be between 0 and 1.")
 
+        if (
+            isinstance(dropout_rate, bool)
+            or not isinstance(dropout_rate, (int, float))
+            or not math.isfinite(dropout_rate)
+            or not 0.0 <= dropout_rate < 1.0
+        ):
+            raise ValueError("dropout_rate must be a finite number in [0, 1).")
+
         self.input_dim = input_dim
         self.attention_dim = attention_dim
         self.k = k
         self.threshold = threshold
         self.initialization = initialization
+        self.dropout_rate = float(dropout_rate)
 
         self.attention_hidden = nn.Sequential(
             nn.Linear(input_dim, attention_dim),
             nn.Tanh(),
+            nn.Dropout(p=self.dropout_rate),
         )
 
         self.attention_score = nn.Linear(
