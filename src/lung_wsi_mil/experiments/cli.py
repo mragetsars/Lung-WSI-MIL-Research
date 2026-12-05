@@ -25,6 +25,7 @@ def _config(args):
             "epochs",
             "patience",
             "batch_size",
+            "dropout_rate",
             "device",
             "seeds",
             "bootstrap_resamples",
@@ -57,6 +58,7 @@ def main(argv=None):
         command.add_argument("--epochs", type=int)
         command.add_argument("--patience", type=int)
         command.add_argument("--batch-size", type=int)
+        command.add_argument("--dropout-rate", type=float)
         command.add_argument("--device")
         command.add_argument("--seeds", type=int, nargs="+")
         command.add_argument("--bootstrap-resamples", type=int)

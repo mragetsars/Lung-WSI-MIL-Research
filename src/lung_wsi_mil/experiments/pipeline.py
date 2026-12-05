@@ -462,9 +462,11 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                     state = load_checkpoint(
                         checkpoint, run_fingerprint=manifest["fingerprint"], seed=seed, fold=fold
                     )
-                    model = AMIL(attention_dim=config.attention_dim, threshold=config.threshold).to(
-                        config.device
-                    )
+                    model = AMIL(
+                        attention_dim=config.attention_dim,
+                        threshold=config.threshold,
+                        dropout_rate=config.dropout_rate,
+                    ).to(config.device)
                     model.load_state_dict(state["model_state"], strict=True)
                     frame = partitions[seed]["test"]
                     loader = create_mil_dataloader(

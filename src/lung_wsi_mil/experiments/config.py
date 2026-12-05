@@ -19,6 +19,7 @@ class ExperimentConfig:
     num_workers: int = 0
     num_threads: int = 2
     attention_dim: int = 128
+    dropout_rate: float = 0.0
     threshold: float = 0.5
     device: str = "cpu"
     bootstrap_resamples: int = 1000
@@ -72,6 +73,13 @@ class ExperimentConfig:
             )
         if not 0 <= self.threshold <= 1:
             raise ValueError("threshold must be in [0,1].")
+        if (
+            isinstance(self.dropout_rate, bool)
+            or not isinstance(self.dropout_rate, (int, float))
+            or not math.isfinite(self.dropout_rate)
+            or not 0 <= self.dropout_rate < 1
+        ):
+            raise ValueError("dropout_rate must be a finite number in [0,1).")
         if not isinstance(self.device, str) or not self.device:
             raise ValueError("device must be a nonempty torch device string.")
         if not isinstance(self.allow_unverified_features, bool):
@@ -81,7 +89,8 @@ class ExperimentConfig:
 
     @property
     def model_id(self):
-        return "AMIL" if self.augmentation_enabled else "AMIL-NoAug"
+        base = "AMIL" if self.augmentation_enabled else "AMIL-NoAug"
+        return f"{base}-MC-Dropout" if self.dropout_rate > 0 else base
 
     @property
     def training_views(self):

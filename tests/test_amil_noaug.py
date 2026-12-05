@@ -21,6 +21,7 @@ def test_reference_and_baseline_configs_differ_only_in_augmentation():
     baseline = ExperimentConfig.from_json(PROJECT_ROOT / "configs/amil-noaug.json")
     assert reference.augmentation_enabled is True
     assert baseline.augmentation_enabled is False
+    assert reference.dropout_rate == baseline.dropout_rate == 0.0
     assert baseline == replace(reference, augmentation_enabled=False)
     with pytest.raises(ValueError, match="augmentation_enabled must be a boolean"):
         replace(baseline, augmentation_enabled="false")
@@ -70,3 +71,12 @@ def test_original_only_hdf5_selection_and_unscaled_loss(tmp_path, monkeypatch):
         step.assert_called_once()
     assert result == {"loss": pytest.approx(expected.item()), "num_bags": 2, "num_slides": 2}
     assert not torch.equal(initial, model.classifier[0].weight)
+
+
+@pytest.mark.parametrize(
+    "rate",
+    [-0.01, 1.0, float("nan"), float("inf"), True, "0.2"],
+)
+def test_experiment_config_rejects_invalid_dropout_rates(rate):
+    with pytest.raises(ValueError, match="dropout_rate"):
+        replace(ExperimentConfig(), dropout_rate=rate)

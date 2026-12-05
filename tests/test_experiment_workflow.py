@@ -207,3 +207,47 @@ def test_invalid_cache_creates_no_experiment_or_fake_results(tmp_path):
             config=replace(_config(), allow_unverified_features=False),
         )
     assert not output.exists()
+
+
+def test_nonzero_dropout_rate_is_used_for_training_and_final_evaluation(
+    tmp_path, monkeypatch
+):
+    inputs = make_experiment_inputs(tmp_path / "inputs")
+    output = tmp_path / "experiment"
+    config = _config(
+        seeds=(2,),
+        augmentation_enabled=False,
+        dropout_rate=0.25,
+    )
+
+    import lung_wsi_mil.mil.amil as amil_module
+
+    original_amil = amil_module.AMIL
+    observed_rates = []
+
+    class RecordingAMIL(original_amil):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            observed_rates.append(self.dropout_rate)
+
+    monkeypatch.setattr(amil_module, "AMIL", RecordingAMIL)
+    monkeypatch.setattr(fold_module, "AMIL", RecordingAMIL)
+
+    train_experiment(
+        features=inputs["features"],
+        inventory=inputs["inventory"],
+        splits=inputs["splits"],
+        output=output,
+        config=config,
+    )
+
+    assert observed_rates == [0.25] * 5
+
+    observed_rates.clear()
+
+    evaluate_experiment(output=output)
+
+    assert observed_rates == [0.25]
+
+    predictions = pd.read_csv(output / "test/seed_2/predictions.csv")
+    assert set(predictions["model_id"]) == {"AMIL-NoAug-MC-Dropout"}

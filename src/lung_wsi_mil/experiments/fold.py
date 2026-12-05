@@ -107,7 +107,11 @@ def fit_fold(features, train_frame, val_frame, directory, config, context, *, se
         worker_init_fn=seed_worker,
     )
     device = torch.device(config.device)
-    model = AMIL(attention_dim=config.attention_dim, threshold=config.threshold).to(device)
+    model = AMIL(
+        attention_dim=config.attention_dim,
+        threshold=config.threshold,
+        dropout_rate=config.dropout_rate,
+    ).to(device)
     optimizer = Adam(model.parameters(), lr=config.learning_rate, weight_decay=config.weight_decay)
     history, best_metrics, best_state = [], None, None
     best_epoch, bad_epochs, start_epoch = 0, 0, 1
