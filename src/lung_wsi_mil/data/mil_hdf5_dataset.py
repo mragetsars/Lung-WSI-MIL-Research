@@ -8,8 +8,11 @@ from torch.utils.data import Dataset
 
 
 class MILHDF5Dataset(Dataset):
-    def __init__(self, hdf5_path):
+    """Read a three-view feature cache, optionally materializing only Original."""
+
+    def __init__(self, hdf5_path, *, original_only=False):
         self.hdf5_path = Path(hdf5_path)
+        self.original_only = original_only
 
         if not self.hdf5_path.is_file():
             raise FileNotFoundError(f"HDF5 file not found: {self.hdf5_path}")
@@ -38,10 +41,17 @@ class MILHDF5Dataset(Dataset):
             if missing_keys:
                 raise KeyError(f"{slide_id}: missing HDF5 datasets: {sorted(missing_keys)}")
 
-            embeddings = torch.tensor(
-                group["embeddings"][:],
-                dtype=torch.float32,
-            )
+            stored = group["embeddings"]
+            shape = stored.shape
+            if len(shape) != 3:
+                raise ValueError(f"{slide_id}: embeddings must be 3D, got shape {shape}")
+            if shape[0] != 3:
+                raise ValueError(f"{slide_id}: expected 3 embedding views, got {shape[0]}")
+            if shape[2] != 1024:
+                raise ValueError(f"{slide_id}: expected embedding dimension 1024, got {shape[2]}")
+
+            views = slice(0, 1) if self.original_only else slice(None)
+            embeddings = torch.from_numpy(stored[views]).to(dtype=torch.float32)
 
             coordinates = torch.tensor(
                 group["coords"][:],
@@ -54,19 +64,6 @@ class MILHDF5Dataset(Dataset):
             )
 
             case_id = group["case_id"][()].decode()
-
-        if embeddings.ndim != 3:
-            raise ValueError(
-                f"{slide_id}: embeddings must be 3D, got shape {tuple(embeddings.shape)}"
-            )
-
-        if embeddings.shape[0] != 3:
-            raise ValueError(f"{slide_id}: expected 3 embedding views, got {embeddings.shape[0]}")
-
-        if embeddings.shape[2] != 1024:
-            raise ValueError(
-                f"{slide_id}: expected embedding dimension 1024, got {embeddings.shape[2]}"
-            )
 
         if coordinates.ndim != 2 or coordinates.shape[1] != 2:
             raise ValueError(

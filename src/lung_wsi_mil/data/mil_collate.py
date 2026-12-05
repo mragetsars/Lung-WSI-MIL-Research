@@ -7,8 +7,8 @@ from torch.nn.utils.rnn import pad_sequence
 def mil_collate_fn(batch, *, view_indices=None):
     """Expand selected views; the default preserves Original/Aug1/Aug2.
 
-    Validation and test loaders explicitly pass ``view_indices=(0,)`` so one
-    slide contributes one prediction without augmented test-time views.
+    With ``view_indices=(0,)``, a dataset may return just Original. Each
+    training, validation or test slide then contributes one bag.
     """
     if not batch:
         raise ValueError("Cannot collate an empty MIL batch.")
@@ -27,8 +27,9 @@ def mil_collate_fn(batch, *, view_indices=None):
     case_ids = []
     is_augmented = []
 
+    valid_view_counts = (1, 3) if indices == (0,) else (3,)
     for embeddings, coords, label, slide_id, case_id in batch:
-        if embeddings.shape[0] != 3:
+        if embeddings.shape[0] not in valid_view_counts:
             raise ValueError("MIL samples must contain Original, Aug1, and Aug2.")
         for view_index in indices:
             bags.append(embeddings[view_index])

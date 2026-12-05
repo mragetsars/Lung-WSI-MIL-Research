@@ -25,6 +25,7 @@ class ExperimentConfig:
     heatmap_limit: int = 6
     heatmap_max_size: int = 1024
     allow_unverified_features: bool = False
+    augmentation_enabled: bool = True
 
     def __post_init__(self):
         object.__setattr__(self, "seeds", tuple(self.seeds))
@@ -75,6 +76,16 @@ class ExperimentConfig:
             raise ValueError("device must be a nonempty torch device string.")
         if not isinstance(self.allow_unverified_features, bool):
             raise ValueError("allow_unverified_features must be a boolean.")
+        if not isinstance(self.augmentation_enabled, bool):
+            raise ValueError("augmentation_enabled must be a boolean.")
+
+    @property
+    def model_id(self):
+        return "AMIL" if self.augmentation_enabled else "AMIL-NoAug"
+
+    @property
+    def training_views(self):
+        return ["Original", "Aug1", "Aug2"] if self.augmentation_enabled else ["Original"]
 
     def to_dict(self):
         return asdict(self)

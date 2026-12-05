@@ -215,7 +215,7 @@ def _evaluate_pair(
     test = pair / "test"
     test.mkdir()
     provenance = {
-        **prediction_metadata(manifest, seed, fold, checkpoint_sha),
+        **prediction_metadata(manifest, seed, fold, checkpoint_sha, model_id=config.model_id),
         "delivery_id": delivery_id,
         "validation_selected_for_seed": primary,
     }
@@ -413,7 +413,7 @@ def deliver_folds(run_dir, patch_root, output, *, resume=False, render_workers=4
             )
         else:
             atomic_json(plan, {"fingerprint": delivery_id, "identity": identity})
-        dataset = MILHDF5Dataset(features)
+        dataset = MILHDF5Dataset(features, original_only=True)
         results = []
 
         def progress(status, **kwargs):

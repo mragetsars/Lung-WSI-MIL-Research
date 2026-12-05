@@ -137,7 +137,7 @@ def test_verified_format_checks_every_embedding_checksum(inputs):
             ).hexdigest()
             group.attrs["coords_sha256"] = hashlib.sha256(group["coords"][:].tobytes()).hexdigest()
         provenance = {
-            "config": {"fixture": True},
+            "config": {"representations": ["Original", "Aug1", "Aug2"]},
             "code": {"fixture": True},
             "weights_sha256": OFFICIAL_WEIGHTS_SHA256,
             "encoder_source_commit": OFFICIAL_SOURCE_COMMIT,
@@ -156,6 +156,18 @@ def test_verified_format_checks_every_embedding_checksum(inputs):
     report = validate_features(inputs["features"], metadata, inventory_sha256=inventory_hash)
     assert report["official_provenance_verified"]
     with h5py.File(inputs["features"], "a") as file:
-        file[sources[0]["slide_id"]]["embeddings"][0, 0, 0] += 1
+        embeddings = file[sources[0]["slide_id"]]["embeddings"]
+        original = embeddings[0, 0, 0]
+        embeddings[0, 0, 0] = original + 1
     with pytest.raises(ValueError, match="checksum mismatch"):
+        validate_features(inputs["features"], metadata, inventory_sha256=inventory_hash)
+    with h5py.File(inputs["features"], "a") as file:
+        file[sources[0]["slide_id"]]["embeddings"][0, 0, 0] = original
+        provenance["config"]["representations"] = ["Aug1", "Original", "Aug2"]
+        file.attrs.update(
+            provenance_json=json.dumps(provenance),
+            fingerprint=fingerprint(provenance),
+            config_sha256=fingerprint(provenance["config"]),
+        )
+    with pytest.raises(ValueError, match="Official feature view order"):
         validate_features(inputs["features"], metadata, inventory_sha256=inventory_hash)

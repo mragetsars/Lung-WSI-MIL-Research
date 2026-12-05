@@ -178,7 +178,7 @@ def train_experiment(*, features, inventory, splits, output, config=None, resume
         "code_sha256": code["file_sha256"],
         "environment": environment,
         "protocol": {
-            "training_views": ["Original", "Aug1", "Aug2"],
+            "training_views": config.training_views,
             "validation_and_test_views": ["Original"],
             "checkpoint_selection": "validation_auroc_then_loss",
             "final_model_selection": "best_validation_fold_then_lowest_fold_index",
@@ -440,7 +440,7 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
         _status(output, "final_testing", models_selected_before_test=True)
         try:
             results, curves_for_plot, predictions_all = [], [], []
-            dataset = MILHDF5Dataset(features)
+            dataset = MILHDF5Dataset(features, original_only=True)
             for selection in training["seeds"]:
                 seed, fold = selection["seed"], selection["selected_fold"]
                 directory = test / f"seed_{seed}"
@@ -474,7 +474,11 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                         view_indices=(0,),
                     )
                     provenance = prediction_metadata(
-                        manifest, seed, fold, selection["checkpoint_sha256"]
+                        manifest,
+                        seed,
+                        fold,
+                        selection["checkpoint_sha256"],
+                        model_id=config.model_id,
                     )
                     heatmap_ids = set(_heatmap_slides(frame, config.heatmap_limit))
                     rendered = []

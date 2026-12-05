@@ -1,6 +1,7 @@
 """A frozen fold delivers a report and canonical overlays for every test slide."""
 
 import numpy as np
+import pandas as pd
 from PIL import Image
 
 from lung_wsi_mil.data.mil_hdf5_dataset import MILHDF5Dataset
@@ -22,6 +23,7 @@ def test_fold_delivery_keeps_every_original_overlay_and_report(tmp_path):
         attention_dim=4,
         bootstrap_resamples=3,
         allow_unverified_features=True,
+        augmentation_enabled=False,
     )
     train_experiment(
         features=inputs["features"],
@@ -40,7 +42,7 @@ def test_fold_delivery_keeps_every_original_overlay_and_report(tmp_path):
         fold=1,
         train_source=source / "training/seed_2/fold_1",
         selection=training["seeds"][0],
-        dataset=MILHDF5Dataset(features),
+        dataset=MILHDF5Dataset(features, original_only=True),
         frame=partitions[2]["test"],
         config=config,
         manifest=manifest,
@@ -53,6 +55,9 @@ def test_fold_delivery_keeps_every_original_overlay_and_report(tmp_path):
     assert result["heatmaps"] == len(partitions[2]["test"])
     assert verify_stage(pair, run_fingerprint="synthetic-test-id")["heatmaps"] == result["heatmaps"]
     assert (pair / "train/validation_predictions.csv").is_file()
+    predictions = pd.read_csv(pair / "test/predictions.csv")
+    assert set(predictions.model_id) == {"AMIL-NoAug"}
+    assert set(predictions.view) == {"Original"}
     assert (pair / "learning-curves.png").is_file()
     assert "test/heatmaps/index.csv" in (pair / "report.md").read_text(encoding="utf-8")
     for slide in partitions[2]["test"].slide_id:

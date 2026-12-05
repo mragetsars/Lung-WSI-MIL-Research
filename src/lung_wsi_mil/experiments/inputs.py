@@ -138,6 +138,9 @@ def validate_features(path, inventory, *, inventory_sha256, allow_unverified=Fal
                     raise ValueError(
                         "Official feature provenance/config/inventory checksum mismatch."
                     )
+                representations = provenance["config"]["representations"]
+                if representations != ["Original", "Aug1", "Aug2"]:
+                    raise ValueError("Official feature view order must be Original, Aug1, Aug2.")
                 source_rows = provenance["sources"]
                 sources = {source["slide_id"]: source for source in source_rows}
                 if len(sources) != len(source_rows) or set(sources) != set(records):

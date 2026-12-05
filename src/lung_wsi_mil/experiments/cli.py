@@ -45,6 +45,7 @@ def main(argv=None):
     smoke.add_argument("--output", type=Path, required=True)
     smoke.add_argument("--patients", type=int, default=30)
     smoke.add_argument("--epochs", type=int, default=2)
+    smoke.add_argument("--no-augmentation", action="store_true", help="Smoke-test AMIL-NoAug.")
     for name in ("validate", "train", "run"):
         command = commands.add_parser(name)
         command.add_argument("--features", type=Path, required=True)
@@ -101,6 +102,7 @@ def main(argv=None):
                 heatmap_limit=2,
                 heatmap_max_size=256,
                 allow_unverified_features=True,
+                augmentation_enabled=not args.no_augmentation,
             )
             inputs = make_synthetic_inputs(root / "inputs", patients=args.patients)
             train_experiment(
@@ -127,6 +129,8 @@ def main(argv=None):
                 validate_partitions(metadata, args.splits, config)
                 report = {
                     "status": "validated",
+                    "model_id": config.model_id,
+                    "training_views": config.training_views,
                     **validate_features(
                         args.features,
                         metadata,

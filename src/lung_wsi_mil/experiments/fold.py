@@ -48,12 +48,12 @@ def meaningful_progress(candidate, reference, min_delta):
     )
 
 
-def prediction_metadata(context, seed, fold, checkpoint_sha256):
+def prediction_metadata(context, seed, fold, checkpoint_sha256, *, model_id="AMIL"):
     return {
         "run_id": context["fingerprint"],
         "seed": seed,
         "fold": fold,
-        "model_id": "AMIL",
+        "model_id": model_id,
         "checkpoint_sha256": checkpoint_sha256,
         "config_hash": context["config_hash"],
         "cohort_hash": context["inventory_sha256"],
@@ -84,7 +84,7 @@ def fit_fold(features, train_frame, val_frame, directory, config, context, *, se
     for path in directory.glob("*.tmp.*"):
         path.unlink()
     seed_everything(derived_seed(seed, fold))
-    dataset = MILHDF5Dataset(features)
+    dataset = MILHDF5Dataset(features, original_only=not config.augmentation_enabled)
     generators = {
         name: torch.Generator().manual_seed(derived_seed(seed, fold, stream))
         for stream, name in enumerate(("train", "validation"), 1)
@@ -94,6 +94,7 @@ def fit_fold(features, train_frame, val_frame, directory, config, context, *, se
         config.batch_size,
         shuffle=True,
         num_workers=config.num_workers,
+        view_indices=None if config.augmentation_enabled else (0,),
         generator=generators["train"],
         worker_init_fn=seed_worker,
     )
@@ -204,7 +205,7 @@ def fit_fold(features, train_frame, val_frame, directory, config, context, *, se
     ):
         raise ValueError("Reloaded best checkpoint does not reproduce its validation scores.")
     checkpoint_hash = hash_file(directory / "best.pt")
-    provenance = prediction_metadata(context, seed, fold, checkpoint_hash)
+    provenance = prediction_metadata(context, seed, fold, checkpoint_hash, model_id=config.model_id)
     atomic_csv(
         directory / "validation_predictions.csv",
         [{**provenance, **row} for row in selected["predictions"]],

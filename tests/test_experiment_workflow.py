@@ -31,12 +31,15 @@ def _config(**kwargs):
     )
 
 
+@pytest.mark.parametrize("augmentation_enabled", [True, False], ids=["augmented", "noaug"])
 def test_complete_25_fit_workflow_selects_before_test_and_exports_spatial_maps(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, augmentation_enabled
 ):
     inputs = make_experiment_inputs(tmp_path / "inputs")
     output = tmp_path / "experiment"
-    config = _config()
+    config = _config(augmentation_enabled=augmentation_enabled)
+    expected_model = "AMIL" if augmentation_enabled else "AMIL-NoAug"
+    expected_views = ["Original", "Aug1", "Aug2"] if augmentation_enabled else ["Original"]
     trained = train_experiment(
         features=inputs["features"],
         inventory=inputs["inventory"],
@@ -48,12 +51,20 @@ def test_complete_25_fit_workflow_selects_before_test_and_exports_spatial_maps(
     assert trained["test_forward_passes"] == 0
     assert not (output / "test").exists()
     assert len(list((output / "training").glob("seed_*/fold_*/best.pt"))) == 25
+    assert (
+        read_json(output / "run.json")["identity"]["protocol"]["training_views"] == expected_views
+    )
+    for path in (output / "training").glob("seed_*/fold_*/history.json"):
+        for epoch in read_json(path):
+            assert epoch["train_bags"] == len(expected_views) * epoch["train_slides"]
     for selection in trained["seeds"]:
         seed = selection["seed"]
         oof = pd.read_csv(output / f"training/seed_{seed}/validation_oof_predictions.csv")
         test = pd.read_csv(inputs["splits"] / f"seed_{seed}/test.csv")
         assert not set(oof.patient_id) & set(test.patient_id)
+        assert not set(oof.slide_id) & set(test.slide_id)
         assert not oof.slide_id.duplicated().any()
+        assert set(oof.model_id) == {expected_model}
 
     def forbidden_training(*args, **kwargs):
         raise AssertionError("Final test must never optimize a model.")
@@ -75,6 +86,15 @@ def test_complete_25_fit_workflow_selects_before_test_and_exports_spatial_maps(
         assert tested["metrics"]["n_slides"] == 4
         assert tested["metrics"]["n_patients"] == 2
         assert not tested["test_used_for_selection"]
+        predictions = pd.read_csv(output / f"test/seed_{selection['seed']}/predictions.csv")
+        assert set(predictions.view) == {"Original"}
+        assert set(predictions.model_id) == {expected_model}
+        assert set(predictions.seed) == {selection["seed"]}
+        assert set(predictions.fold) == {selection["selected_fold"]}
+        assert set(predictions.checkpoint_sha256) == {selection["checkpoint_sha256"]}
+        assert (predictions.patch_count > 0).all()
+        assert predictions.probability_tumor.between(0, 1).all()
+        assert predictions.y_pred.equals((predictions.probability_tumor >= 0.5).astype(int))
     with pytest.raises(FileExistsError, match="Final-test output exists"):
         evaluate_experiment(output=output, patch_root=inputs["patch_root"])
     import lung_wsi_mil.mil.evaluation as evaluation
@@ -154,8 +174,12 @@ def test_resume_rejects_changed_protocol_and_corrupt_completed_checkpoints(tmp_p
         "output": tmp_path / "experiment",
     }
     train_experiment(config=config, **kwargs)
+    with pytest.raises(FileExistsError, match="Output already exists"):
+        train_experiment(config=replace(config, augmentation_enabled=False), **kwargs)
     with pytest.raises(ValueError, match="Resume refused"):
         train_experiment(config=replace(config, epochs=2), resume=True, **kwargs)
+    with pytest.raises(ValueError, match="Resume refused"):
+        train_experiment(config=replace(config, augmentation_enabled=False), resume=True, **kwargs)
     manifest_path = kwargs["output"] / "run.json"
     original_manifest = manifest_path.read_text()
     changed = json.loads(original_manifest)
