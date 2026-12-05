@@ -29,10 +29,10 @@ Each pair directory contains:
 | train/ | Frozen checkpoints, epoch history, validation metrics and predictions |
 | test/predictions.csv | One Original-view prediction per test slide |
 | test/metrics.json and test/patient_bootstrap.json | Slide metrics and patient-cluster AUROC interval |
-| test/curves.json and test/metrics.png | ROC, precision–recall and confusion matrix |
+| test/curves.json and test/metrics.svg | ROC, precision–recall and confusion matrix with a PNG export alongside the SVG |
 | test/attention/ | Per-patch weights and level-zero coordinates |
 | test/heatmaps/ | Index and one overlay, color map, coverage map and metadata record per test slide |
-| report.md and learning-curves.png | Analysis, linked evidence and learning curves |
+| report.md and learning-curves.svg | Analysis, linked evidence and learning curves with a PNG export alongside the SVG |
 | complete.json | Checksums and pair identity |
 
 The five models within each seed share its outer holdout. The full reference

@@ -330,6 +330,7 @@ def _evaluate_pair(
         metrics_image="test/metrics.png",
         error_examples=examples,
         run_fingerprint=run_id,
+        training_views=manifest["identity"]["protocol"]["training_views"],
     )
     result = {
         "seed": seed,

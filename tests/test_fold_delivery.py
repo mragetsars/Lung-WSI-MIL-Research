@@ -59,7 +59,13 @@ def test_fold_delivery_keeps_every_original_overlay_and_report(tmp_path):
     assert set(predictions.model_id) == {"AMIL-NoAug"}
     assert set(predictions.view) == {"Original"}
     assert (pair / "learning-curves.png").is_file()
-    assert "test/heatmaps/index.csv" in (pair / "report.md").read_text(encoding="utf-8")
+    report = (pair / "report.md").read_text(encoding="utf-8")
+    assert "test/heatmaps/index.csv" in report
+    assert "![Training and validation curves](learning-curves.svg)" in report
+    assert "![ROC, precision–recall and confusion](test/metrics.svg)" in report
+    svg = (pair / "test/metrics.svg").read_text(encoding="utf-8")
+    assert "prefers-color-scheme: dark" in svg
+    assert "<image" not in svg
     for slide in partitions[2]["test"].slide_id:
         baseline = tmp_path / "baseline" / slide
         render_from_preprocessing(

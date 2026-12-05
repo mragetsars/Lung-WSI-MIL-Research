@@ -14,7 +14,7 @@ from matplotlib.figure import Figure
 from PIL import Image
 
 from lung_wsi_mil.experiments.artifacts import atomic_csv, atomic_json, hash_file, read_json
-from lung_wsi_mil.visualization.figures import save_figure
+from lung_wsi_mil.visualization.figures import INK, MUTED, save_figure, style_axis
 
 
 def _validate_attention(coordinates, weights):
@@ -247,6 +247,7 @@ def render_from_preprocessing(
         color_axis = axes[0]
     for axis in axes:
         axis.set(xlabel="Level-0 x (pixels)", ylabel="Level-0 y (pixels)")
+        style_axis(axis)
     colorbar = figure.colorbar(
         ScalarMappable(norm=Normalize(0, 1), cmap="viridis"),
         ax=color_axis,
@@ -254,8 +255,10 @@ def render_from_preprocessing(
         label="Within-slide attention percentile",
     )
     colorbar.set_ticks([0, 0.25, 0.5, 0.75, 1], labels=["0", "25", "50", "75", "100"])
-    figure.suptitle(title or slide, fontsize=11)
-    save_figure(figure, output / "overview", formats=("png",))
+    colorbar.ax.tick_params(labelcolor=MUTED)
+    colorbar.ax.yaxis.label.set_color(MUTED)
+    figure.suptitle(title or slide, fontsize=12, color=INK, weight="semibold")
+    save_figure(figure, output / "overview")
     metadata = {
         "slide_id": slide,
         "slide_dimensions_level0": list(dimensions),

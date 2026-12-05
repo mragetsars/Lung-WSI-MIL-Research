@@ -9,6 +9,52 @@ from matplotlib.figure import Figure
 
 from lung_wsi_mil.evaluation.metrics import prediction_curves
 
+INK = "#171717"
+MUTED = "#525252"
+BORDER = "#a3a3a3"
+GRID = "#d4d4d4"
+CHART_COLORS = ("#0070f3", "#087f73", "#784cc0", "#ad3d76", "#ad590d")
+DARK_COLORS = {
+    INK: "#ededed",
+    MUTED: "#a3a3a3",
+    BORDER: "#737373",
+    GRID: "#404040",
+    **dict(zip(CHART_COLORS, ("#62aaff", "#56c8b5", "#b59af4", "#ee8fbe", "#f5b44c"), strict=True)),
+}
+
+
+def style_axis(axis, *, grid=None):
+    """Set high-contrast labels and fine dividers without covering the plot data."""
+    axis.title.set(color=INK, weight="semibold")
+    axis.xaxis.label.set_color(MUTED)
+    axis.yaxis.label.set_color(MUTED)
+    axis.tick_params(color=BORDER, labelcolor=MUTED, length=3)
+    for name, spine in axis.spines.items():
+        spine.set(visible=name in {"bottom", "left"}, color=BORDER, linewidth=0.7)
+    if grid:
+        axis.set_axisbelow(True)
+        axis.grid(axis=grid, color=GRID, linewidth=0.6)
+    legend = axis.get_legend()
+    if legend:
+        legend.set_frame_on(False)
+        legend.get_title().set_color(MUTED)
+        for label in legend.get_texts():
+            label.set_color(INK)
+
+
+def _add_svg_color_scheme(path):
+    svg = path.read_text(encoding="utf-8")
+    # Matplotlib emits inline fill and stroke declarations. Target only the
+    # theme colors, leaving the scientific image and palette values intact.
+    rules = "\n".join(
+        f'[style*="{channel}: {light}"]{{{channel}:{dark}!important}}'
+        for light, dark in DARK_COLORS.items()
+        for channel in ("fill", "stroke")
+    )
+    style = f"<style>@media (prefers-color-scheme: dark) {{\n{rules}\n}}</style>"
+    end = svg.index(">", svg.index("<svg ")) + 1
+    path.write_text(f"{svg[:end]}\n{style}{svg[end:]}", encoding="utf-8")
+
 
 def save_figure(figure, stem, *, formats=("png", "svg")):
     stem = Path(stem)
@@ -18,7 +64,11 @@ def save_figure(figure, stem, *, formats=("png", "svg")):
         path = stem.with_suffix("." + extension)
         temporary = path.with_name(path.name + f".tmp.{os.getpid()}")
         try:
-            figure.savefig(temporary, format=extension, dpi=160, bbox_inches="tight")
+            figure.savefig(
+                temporary, format=extension, dpi=220, bbox_inches="tight", transparent=True
+            )
+            if extension == "svg":
+                _add_svg_color_scheme(temporary)
             os.replace(temporary, path)
         finally:
             temporary.unlink(missing_ok=True)
@@ -35,7 +85,7 @@ def plot_seed_metrics(records, metrics, stem, *, title):
         roc_axis.plot(
             curves["roc"]["false_positive_rate"],
             curves["roc"]["true_positive_rate"],
-            color="#166B9D",
+            color=CHART_COLORS[0],
             linewidth=2,
             label=f"AUROC {metrics['auroc']:.3f}",
         )
@@ -43,22 +93,21 @@ def plot_seed_metrics(records, metrics, stem, *, title):
             curves["precision_recall"]["recall"],
             curves["precision_recall"]["precision"],
             where="post",
-            color="#137E69",
+            color=CHART_COLORS[1],
             linewidth=2,
             label=f"AP {metrics['average_precision']:.3f}",
         )
         roc_axis.legend(loc="lower right")
         pr_axis.legend(loc="lower left")
-    roc_axis.plot([0, 1], [0, 1], "--", color="0.65", linewidth=1)
-    pr_axis.axhline(metrics["positive_prevalence"], linestyle="--", color="0.65", linewidth=1)
+    roc_axis.plot([0, 1], [0, 1], "--", color=BORDER, linewidth=1)
+    pr_axis.axhline(metrics["positive_prevalence"], linestyle="--", color=BORDER, linewidth=1)
     for axis in (roc_axis, pr_axis):
         axis.set(xlim=(0, 1), ylim=(0, 1.02))
-        axis.grid(alpha=0.18)
     roc_axis.set(xlabel="False-positive rate", ylabel="Sensitivity", title="ROC · Original only")
     pr_axis.set(xlabel="Recall", ylabel="Precision", title="Precision–recall")
     counts = metrics["confusion_matrix"]
     matrix = np.asarray([[counts["tn"], counts["fp"]], [counts["fn"], counts["tp"]]])
-    matrix_axis.imshow(matrix, cmap="Blues", vmin=0)
+    matrix_axis.pcolormesh([-0.5, 0.5, 1.5], [-0.5, 0.5, 1.5], matrix, cmap="Blues", vmin=0)
     for row in range(2):
         for column in range(2):
             matrix_axis.text(
@@ -67,7 +116,8 @@ def plot_seed_metrics(records, metrics, stem, *, title):
                 str(matrix[row, column]),
                 ha="center",
                 va="center",
-                color="white" if matrix[row, column] > matrix.max() / 2 else "black",
+                color="white" if matrix[row, column] > matrix.max() * 0.72 else "black",
+                fontfamily="monospace",
             )
     matrix_axis.set(
         xticks=[0, 1],
@@ -77,15 +127,20 @@ def plot_seed_metrics(records, metrics, stem, *, title):
         xlabel="Predicted",
         ylabel="True",
         title=f"Confusion · threshold {metrics['threshold']:g}",
+        ylim=(1.5, -0.5),
+        aspect="equal",
     )
-    figure.suptitle(title, fontsize=12)
+    style_axis(roc_axis, grid="both")
+    style_axis(pr_axis, grid="both")
+    style_axis(matrix_axis)
+    figure.suptitle(title, fontsize=13, color=INK, weight="semibold")
     save_figure(figure, stem)
 
 
 def plot_repeated_roc(seed_results, stem, *, title):
     figure = Figure(figsize=(6.3, 5.2), layout="constrained")
     axis = figure.subplots()
-    for seed, records, metrics in seed_results:
+    for index, (seed, records, metrics) in enumerate(seed_results):
         curves = prediction_curves(
             [row["y_true"] for row in records], [row["probability_tumor"] for row in records]
         )
@@ -94,12 +149,14 @@ def plot_repeated_roc(seed_results, stem, *, title):
                 curves["roc"]["false_positive_rate"],
                 curves["roc"]["true_positive_rate"],
                 linewidth=1.8,
+                color=CHART_COLORS[index % len(CHART_COLORS)],
                 label=f"Seed {seed}: {metrics['auroc']:.3f}",
             )
-    axis.plot([0, 1], [0, 1], "--", color="0.6", linewidth=1)
+    axis.plot([0, 1], [0, 1], "--", color=BORDER, linewidth=1)
     axis.set(
         xlabel="False-positive rate", ylabel="Sensitivity", xlim=(0, 1), ylim=(0, 1.02), title=title
     )
-    axis.grid(alpha=0.18)
-    axis.legend(loc="lower right", title="Separate held-out splits")
+    if axis.get_legend_handles_labels()[0]:
+        axis.legend(loc="lower right", title="Separate held-out splits")
+    style_axis(axis, grid="both")
     save_figure(figure, stem)

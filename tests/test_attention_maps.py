@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from PIL import Image
 
 from lung_wsi_mil.visualization.attention import (
     export_attention,
@@ -69,6 +70,9 @@ def test_spatial_render_uses_real_source_geometry_and_rejects_misalignment(tmp_p
     assert result["overlay_generated"]
     assert result["raster_size"] == [128, 64]
     assert (tmp_path / "map/overlay.png").is_file()
+    assert "data:image/png;base64" in (tmp_path / "map/overview.svg").read_text(encoding="utf-8")
+    with Image.open(tmp_path / "map/overview.png") as overview:
+        assert overview.getpixel((0, 0))[3] == 0
     np.save(pre / "coordinates.npy", coords[::-1], allow_pickle=False)
     with pytest.raises(ValueError, match="coordinates/order"):
         render_from_preprocessing(table, pre, tmp_path / "bad-map", max_size=128)

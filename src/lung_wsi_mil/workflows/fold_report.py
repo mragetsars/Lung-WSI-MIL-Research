@@ -8,7 +8,7 @@ from urllib.parse import quote
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
 
-from lung_wsi_mil.visualization.figures import save_figure
+from lung_wsi_mil.visualization.figures import BORDER, CHART_COLORS, INK, save_figure, style_axis
 
 RATE_METRICS = (
     ("auroc", "AUROC"),
@@ -75,29 +75,36 @@ def _plot_learning_curves(root, rows, epochs, selected_epoch, seed, fold):
     fig = Figure(figsize=(10.4, 3.8), layout="constrained")
     loss_axis, auc_axis = fig.subplots(1, 2)
     for key, color, label in (
-        ("train_loss", "#256790", "Training (three views)"),
-        ("validation_loss", "#B65D35", "Validation (Original)"),
+        ("train_loss", CHART_COLORS[0], "Training"),
+        ("validation_loss", CHART_COLORS[4], "Validation (Original)"),
     ):
         loss_axis.plot(epochs, [row[key] for row in rows], color=color, lw=1.8, label=label)
         loss_axis.scatter(selected_epoch, selected[key], s=24, color=color, zorder=3)
     auc_axis.plot(
         epochs,
         [row["validation_auroc"] for row in rows],
-        color="#197867",
+        color=CHART_COLORS[1],
         lw=1.8,
         label="Validation AUROC",
     )
-    auc_axis.scatter(selected_epoch, selected["validation_auroc"], s=24, color="#197867", zorder=3)
+    auc_axis.scatter(
+        selected_epoch, selected["validation_auroc"], s=24, color=CHART_COLORS[1], zorder=3
+    )
     loss_axis.set(ylabel="Binary cross-entropy", title="Loss by epoch")
     auc_axis.set(ylabel="AUROC", ylim=(0, 1.02), title="Validation ranking performance")
-    auc_axis.axhline(0.5, ls=":", lw=1, color="#9BA7AE")
+    auc_axis.axhline(0.5, ls=":", lw=1, color=BORDER)
     for axis in (loss_axis, auc_axis):
-        axis.axvline(selected_epoch, ls="--", lw=1.15, color="#404953", label="Selected epoch")
+        axis.axvline(selected_epoch, ls="--", lw=1.15, color=BORDER, label="Selected epoch")
         axis.set(xlabel="Epoch", xlim=(0.5, len(epochs) + 0.5))
         axis.xaxis.set_major_locator(MaxNLocator(integer=True, min_n_ticks=2))
-        axis.grid(axis="y", alpha=0.2)
         axis.legend(loc="best", fontsize=8, frameon=False)
-    fig.suptitle(f"Seed {seed} / fold {fold} · {len(epochs)} recorded epochs", fontsize=12)
+        style_axis(axis, grid="y")
+    fig.suptitle(
+        f"Seed {seed} / fold {fold} · {len(epochs)} recorded epochs",
+        fontsize=13,
+        color=INK,
+        weight="semibold",
+    )
     save_figure(fig, root / "learning-curves")
 
 
@@ -146,6 +153,7 @@ def write_fold_report(
     metrics_image="metrics.png",
     error_examples=None,
     run_fingerprint=None,
+    training_views=("Original", "Aug1", "Aug2"),
 ):
     """Summarize saved evidence without fitting, selecting, or evaluating a model.
 
@@ -228,28 +236,30 @@ def write_fold_report(
         f"Epoch **{selected_epoch}** of **{len(epochs)}** recorded epochs was selected on "
         "validation AUROC, using validation BCE to break exact ties. At that epoch the training "
         f"BCE was {_value(selected['train_loss'])}, validation BCE {_value(cv_loss)}, and "
-        f"validation AUROC {_value(selected['validation_auroc'])}. Training used the Original, "
-        "Aug1 and Aug2 bags. Validation and test each used one Original bag per slide.",
+        f"validation AUROC {_value(selected['validation_auroc'])}. "
+        f"Training views were {', '.join(training_views)}. "
+        "Validation and test each used one Original bag per slide.",
         "",
-        "![Training and validation curves](learning-curves.png)",
+        "![Training and validation curves](learning-curves.svg)",
         "",
-        "[Learning curves as SVG](learning-curves.svg)",
+        "[Learning curves as PNG](learning-curves.png)",
         "",
     ]
-    metrics_link = _link(root, "Test ROC, precision–recall and confusion figure", metrics_image)
-    if metrics_link:
-        metrics_path = _relative_path(root, metrics_image)
+    metrics_path = _relative_path(root, metrics_image)
+    metrics_svg = _relative_path(root, Path(metrics_path).with_suffix(".svg"))
+    preview = metrics_svg if (root / metrics_svg).is_file() else metrics_path
+    if (root / preview).is_file():
         lines += [
             "## Test curves and confusion",
             "",
-            f"![ROC, precision–recall and confusion]({quote(metrics_path, safe='/')})",
+            f"![ROC, precision–recall and confusion]({quote(preview, safe='/')})",
             "",
         ]
-        metrics_svg = _link(
-            root, "Test curves and confusion as SVG", Path(metrics_path).with_suffix(".svg")
+        metrics_png = _link(
+            root, "Test curves and confusion as PNG", Path(metrics_path).with_suffix(".png")
         )
-        if metrics_svg:
-            lines += [metrics_svg, ""]
+        if preview == metrics_svg and metrics_png:
+            lines += [metrics_png, ""]
     lines += [
         "## Test errors and attention",
         "",

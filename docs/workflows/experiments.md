@@ -157,7 +157,7 @@ and config/cohort/split/feature hashes. The report includes:
 - Brier score, log loss, class prevalence and a labelled confusion matrix.
 - Patient-cluster percentile bootstrap 95% AUROC interval; every sampled
   patient's slides move together and one-class resamples are counted/skipped.
-- ROC/PR curves, confusion figures and repeated-split ROC in PNG/SVG.
+- ROC/PR curves, confusion figures and repeated-split ROC as transparent SVG and PNG exports.
 - Mean and sample SD over seeds, with defined-value counts. Repeated seed
   holdouts overlap; combined predictions are not pooled as independent samples.
 

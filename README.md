@@ -2,7 +2,7 @@
 
 > Attention-based multiple instance learning for TCGA-LUSC whole-slide tumor classification.
 
-![Language](https://img.shields.io/badge/Language-Python-blue) ![Framework](https://img.shields.io/badge/Framework-PyTorch-orange) ![Status](https://img.shields.io/badge/Status-In%20Progress-yellow)
+![Python and PyTorch · Research in progress](assets/project-status.svg)
 
 ## Overview
 
@@ -41,10 +41,10 @@ Some patients contribute both Normal and Tumor tissue. **All slides and all deri
 
 The figure below summarizes the implemented workflow, from cohort auditing through slide-level prediction and attention visualization.
 
-<p align="center">
-  <img src="assets/pipeline_overview.png" alt="Twelve-stage Lung WSI MIL end-to-end pipeline" width="100%">
-</p>
+![Whole-slide workflow from cohort preparation to held-out evaluation](assets/pipeline-overview.svg)
 
+<details>
+<summary>Read the 12 pipeline stages</summary>
 
 1. **Dataset audit and patient-grouped splits** — audit the frozen GDC manifest, labels, patient identity, and available image evidence.
 2. **WSI preprocessing** — read and standardize whole-slide images.
@@ -58,6 +58,8 @@ The figure below summarizes the implemented workflow, from cohort auditing throu
 10. **Validation-based model selection** — select checkpoints using validation data.
 11. **Held-out evaluation** — run the five-fold × five-seed experiment.
 12. **Outputs** — generate slide-level predictions, evaluation metrics, and attention visualizations.
+
+</details>
 
 ## Repository Structure
 
@@ -73,7 +75,7 @@ The figure below summarizes the implemented workflow, from cohort auditing throu
 ├── configs/                # Explicit experiment defaults
 ├── requirements/           # Pinned dependency components
 ├── docs/                   # Architecture, workflows, results, and development notes
-└── assets/                 # README figures
+└── assets/                 # README figures and source notes
 ```
 
 Additional project documentation:
@@ -241,17 +243,20 @@ The results below were reported for the inherited three-view AMIL workflow. See 
 
 The heatmap shows slide-level held-out AUROC for all 25 seed/fold combinations. An asterisk marks the **original validation-selected primary model for that seed**.
 
-<p align="center">
-  <img src="assets/heldout_auroc_25_runs.png" alt="Held-out slide-level AUROC heatmap for all 25 models across five seeds and five folds" width="100%">
-</p>
+![Held-out slide-level AUROC of 25 frozen checkpoints, grouped by seed and fold](assets/heldout-auroc.svg)
+
+<details>
+<summary>Read the numeric AUROC table</summary>
 
 | Seed | Fold 1 | Fold 2 | Fold 3 | Fold 4 | Fold 5 |
 |---|---:|---:|---:|---:|---:|
-| Seed 2 | 0.9956 | 0.9899 | **0.9960*** | 0.9986 | 0.9865 |
-| Seed 3 | 0.9756 | **0.9853*** | 0.9874 | 0.9892 | 0.9948 |
-| Seed 5 | **0.9754*** | 0.9876 | 0.9895 | 0.9914 | 0.9788 |
-| Seed 7 | 0.9791 | 0.9777 | 0.9938 | 0.9797 | **0.9736*** |
-| Seed 11 | **0.9398*** | 0.9618 | 0.9494 | 0.9584 | 0.9510 |
+| Seed 2 | 0.9956 | 0.9899 | **0.9960**\* | 0.9986 | 0.9865 |
+| Seed 3 | 0.9756 | **0.9853**\* | 0.9874 | 0.9892 | 0.9948 |
+| Seed 5 | **0.9754**\* | 0.9876 | 0.9895 | 0.9914 | 0.9788 |
+| Seed 7 | 0.9791 | 0.9777 | 0.9938 | 0.9797 | **0.9736**\* |
+| Seed 11 | **0.9398**\* | 0.9618 | 0.9494 | 0.9584 | 0.9510 |
+
+</details>
 
 The unweighted mean of the five starred, validation-selected held-out AUROC values is **0.9740**. This is the arithmetic mean of those five fold-level values, not a pooled AUROC.
 
@@ -265,14 +270,7 @@ The unweighted mean of the five starred, validation-selected held-out AUROC valu
 
 The example below is `Seed 2 / Fold 3 / Original` for slide `TCGA-85-6798-01A-01-BS1`.
 
-<p align="center">
-  <img src="assets/attention_visualization.png" alt="Original whole-slide image, attention map over observed patches, and patch-aligned attention overlay" width="100%">
-</p>
-
-It presents:
-- the original WSI source thumbnail;
-- the attention map over observed patches only; and
-- a patch-aligned overlay on the source slide.
+![Original slide thumbnail, attention values over observed patches, and the patch-aligned overlay](assets/patch-attention.svg)
 
 Attention values visualize the model's relative patch weighting. They are not, by themselves, proof of a specific histopathological finding or a clinical explanation.
 
