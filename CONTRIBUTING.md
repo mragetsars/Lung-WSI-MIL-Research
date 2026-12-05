@@ -3,9 +3,9 @@
 ## Setup and checks
 
 Use Python 3.12 and `python -m pip install -e ".[dev]"` after installing the
-appropriate torch/torchvision pair. Run `python scripts/run_quality_checks.py`
-and `python -m build` before submitting changes. Ruff config and pytest discovery
-live in `pyproject.toml`; formatting uses 100-column Python code.
+appropriate torch/torchvision pair. Run the commands in the
+[verification section](README.md#verification) and `python -m build` before
+submitting changes. Ruff config and pytest discovery live in `pyproject.toml`.
 
 ## Identity and ownership
 
@@ -34,12 +34,12 @@ attribution; it does not create a cryptographic signature or establish authorshi
 
 ## Branches and commits
 
-`main` is the integrated branch and the checkout to use for current runs. Start
-short-lived branches such as `feat/mil-validation`, `fix/pilot-resume`,
-`refactor/data-contracts` or `docs/experiment-protocol` from `main`. Retain the
-numbered `pipeline/*` branches as fixed references to the integrated stages
-listed in the [pipeline history](docs/development/pipeline-history.md).
-The `archive/*` tags preserve milestones from the earlier organization.
+`Model-Z-Integrated` is the default branch. Its starting point is the
+three-view AMIL reference. Use `Model-A-Baseline` for the Original-only
+comparison and the X and Y branches for the respective robustness and
+uncertainty experiments. Base short-lived branches on the model they affect.
+The [pipeline history](docs/development/pipeline-history.md) records the source
+repository's original branch and tag names.
 
 Use the commit template for a specific Conventional Commit subject. In the
 body, record why the change was made and what verified it when useful:
@@ -51,11 +51,10 @@ docs(data): explain frozen cohort selection
 ```
 
 Keep commits small enough to review and include the relevant verification in the
-PR description. Local hooks check identities and subjects; CI checks actual
-history as well. Perform merges locally with one of the two allowed identities
-if the policy must also hold for merge committers; hosting-generated merge
-commits can introduce a service identity. Original signatures cannot survive
-a history rewrite, so no replacement signature is fabricated.
+PR description. Local hooks check identities and subjects, and CI verifies
+commits made after the imported source snapshot. Perform merges locally with
+one of the two allowed identities if the policy must also hold for merge
+committers. Hosting-generated merge commits can introduce a service identity.
 
 ## Files and scientific changes
 
