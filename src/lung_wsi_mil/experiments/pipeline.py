@@ -508,6 +508,9 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                         loader,
                         threshold=config.threshold,
                         attention_callback=attention_callback,
+                        mc_samples=(
+                            config.mc_samples if config.dropout_rate > 0 else 0
+                        ),
                     )
                     records = [{**provenance, **record} for record in evaluated["predictions"]]
                     if set(row["slide_id"] for row in records) != set(frame.slide_id):

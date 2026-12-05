@@ -1,6 +1,7 @@
 """Independent metric arithmetic and inference isolation checks."""
 
 import copy
+import math
 
 import numpy as np
 import pytest
@@ -113,6 +114,14 @@ def test_mc_dropout_returns_stochastic_samples_and_restores_eval_state():
     assert result["mean_attention"].shape == (32,)
     assert result["num_samples"] == 30
     assert result["inference_time_seconds"] >= 0
+
+    p = result["mean_probability"]
+    expected_entropy = (
+        0.0 if p in (0.0, 1.0)
+        else -(p * math.log(p) + (1.0 - p) * math.log1p(-p))
+    )
+    assert result["predictive_entropy"] == pytest.approx(expected_entropy)
+    assert 0.0 <= result["predictive_entropy"] <= math.log(2)
 
     assert result["variance_probability"] == pytest.approx(
         result["probability_samples"].var(unbiased=False).item()

@@ -20,6 +20,7 @@ class ExperimentConfig:
     num_threads: int = 2
     attention_dim: int = 128
     dropout_rate: float = 0.0
+    mc_samples: int = 30
     threshold: float = 0.5
     device: str = "cpu"
     bootstrap_resamples: int = 1000
@@ -46,6 +47,7 @@ class ExperimentConfig:
             "batch_size",
             "num_threads",
             "attention_dim",
+            "mc_samples",
             "heatmap_max_size",
         ):
             value = getattr(self, name)

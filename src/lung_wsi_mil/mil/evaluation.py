@@ -1,5 +1,6 @@
 """Original-only inference and validation with exact padding/coordinate alignment."""
 
+import math
 import time
 
 import numpy as np
@@ -113,71 +114,173 @@ def mc_dropout_predict(
         for module, was_training in module_states:
             module.training = was_training
 
+    mean_probability = float(probabilities.mean().item())
+
+    if mean_probability in (0.0, 1.0):
+        predictive_entropy = 0.0
+    else:
+        predictive_entropy = -(
+            mean_probability * math.log(mean_probability)
+            + (1.0 - mean_probability) * math.log1p(-mean_probability)
+        )
+
     return {
         "probability_samples": probabilities,
         "prediction_samples": predictions,
         "attention_samples": attentions,
-        "mean_probability": float(probabilities.mean().item()),
+        "mean_probability": mean_probability,
         "variance_probability": float(probabilities.var(unbiased=False).item()),
+        "predictive_entropy": float(predictive_entropy),
         "mean_attention": attentions.mean(dim=0),
         "num_samples": num_samples,
         "inference_time_seconds": float(elapsed),
     }
 
 
-def evaluate_model(model, dataloader, *, device=None, threshold=0.5, attention_callback=None):
-    """Evaluate one unaugmented bag per slide without changing model parameters.
 
-    A callback receives ``(prediction_dict, coordinates, weights)`` while that
-    bag is in memory. Arrays are not retained in the returned scalar records.
-    """
+def _binary_entropy(probability):
+    if probability <= 0.0 or probability >= 1.0:
+        return 0.0
+    return float(
+        -probability * math.log(probability)
+        -(1.0 - probability) * math.log1p(-probability)
+    )
+
+
+def evaluate_model(
+    model,
+    dataloader,
+    *,
+    device=None,
+    threshold=0.5,
+    attention_callback=None,
+    mc_samples=0,
+):
+    """Evaluate Original-only bags with optional MC Dropout uncertainty."""
+    if (
+        isinstance(mc_samples, bool)
+        or not isinstance(mc_samples, int)
+        or mc_samples < 0
+    ):
+        raise ValueError("mc_samples must be a nonnegative integer.")
+
+    if mc_samples > 0 and not any(
+        isinstance(module, nn.Dropout) and module.p > 0
+        for module in model.modules()
+    ):
+        raise ValueError("MC evaluation requires an active Dropout layer.")
+
     target_device = _resolve_device(model, device)
     prior_training = model.training
     records, seen = [], set()
     model.eval()
+
     try:
         with torch.inference_mode():
             for batch in dataloader:
-                bags, labels, slide_ids = _prepare_batch(batch, model, target_device)
+                bags, labels, slide_ids = _prepare_batch(
+                    batch, model, target_device
+                )
                 coordinates, patient_ids, augmented = batch[1], batch[4], batch[5]
+
                 if bool(augmented.any()):
                     raise ValueError(
                         "Validation/test must use an Original-only loader (view_indices=(0,))."
                     )
                 if coordinates.dtype != torch.int64:
                     raise ValueError("Coordinates must be int64.")
+
                 for index, slide_id in enumerate(slide_ids):
                     if slide_id in seen:
                         raise ValueError(f"Duplicate evaluation slide: {slide_id}")
                     seen.add(slide_id)
-                    bag, coords = bags[index], coordinates[index]
+
+                    bag = bags[index]
+                    coords = coordinates[index]
                     padding = torch.isneginf(bag).all(dim=1)
                     mask = padding.cpu()
                     count = int((~mask).sum())
-                    if not count or bool(mask[:count].any()) or bool((~mask[count:]).any()):
+
+                    if (
+                        not count
+                        or bool(mask[:count].any())
+                        or bool((~mask[count:]).any())
+                    ):
                         raise ValueError(
                             "Padding must be a complete contiguous tail after a nonempty bag."
                         )
-                    if not bool(torch.all(coords[mask] == -1)) or bool((coords[~mask] < 0).any()):
+
+                    if (
+                        not bool(torch.all(coords[mask] == -1))
+                        or bool((coords[~mask] < 0).any())
+                    ):
                         raise ValueError(
                             "Coordinate padding must align exactly with embedding padding."
                         )
+
                     bag = bag[:count]
+                    coords = coords[:count]
+
                     if not bool(torch.isfinite(bag).all()):
                         raise ValueError("Unpadded embeddings must be finite.")
-                    probability, prediction, attention = model(bag)
-                    if probability.numel() != 1 or not bool(torch.isfinite(probability).all()):
-                        raise ValueError("Model must return one finite probability per bag.")
-                    probability = float(probability.item())
-                    if not 0 <= probability <= 1:
-                        raise ValueError("Model probability must be in [0,1].")
-                    if (
-                        prediction.numel() != 1
-                        or float(prediction.item()) not in (0.0, 1.0)
-                        or float(prediction.item()) != int(probability >= threshold)
-                    ):
-                        raise ValueError("Model prediction does not match the frozen threshold.")
-                    weights = attention.detach().cpu().numpy()
+
+                    if mc_samples > 0:
+                        mc_result = mc_dropout_predict(
+                            model, bag, num_samples=mc_samples
+                        )
+                        probability = float(mc_result["mean_probability"])
+                        predictive_variance = float(
+                            mc_result["variance_probability"]
+                        )
+                        predictive_entropy = float(
+                            mc_result["predictive_entropy"]
+                        )
+                        inference_time = float(
+                            mc_result["inference_time_seconds"]
+                        )
+                        weights = (
+                            mc_result["mean_attention"]
+                            .unsqueeze(0)
+                            .numpy()
+                        )
+                    else:
+                        started = time.perf_counter()
+                        probability_tensor, prediction_tensor, attention = model(bag)
+                        inference_time = time.perf_counter() - started
+
+                        if (
+                            probability_tensor.numel() != 1
+                            or not bool(torch.isfinite(probability_tensor).all())
+                        ):
+                            raise ValueError(
+                                "Model must return one finite probability per bag."
+                            )
+
+                        if (
+                            prediction_tensor.numel() != 1
+                            or float(prediction_tensor.item())
+                            not in (0.0, 1.0)
+                        ):
+                            raise ValueError(
+                                "Model must return one binary prediction per bag."
+                            )
+
+                        probability = float(probability_tensor.item())
+
+                        if float(prediction_tensor.item()) != int(
+                            probability >= threshold
+                        ):
+                            raise ValueError(
+                                "Model prediction does not match the frozen threshold."
+                            )
+
+                        predictive_variance = None
+                        predictive_entropy = _binary_entropy(probability)
+                        weights = attention.detach().cpu().numpy()
+
+                    if not math.isfinite(probability) or not 0 <= probability <= 1:
+                        raise ValueError("Model probability must be finite and in [0,1].")
+
                     if (
                         weights.shape != (1, count)
                         or not np.isfinite(weights).all()
@@ -187,6 +290,7 @@ def evaluate_model(model, dataloader, *, device=None, threshold=0.5, attention_c
                         raise ValueError(
                             "Attention must be finite, nonnegative, [1,N] and sum to one."
                         )
+
                     record = {
                         "slide_id": slide_id,
                         "patient_id": patient_ids[index],
@@ -194,24 +298,42 @@ def evaluate_model(model, dataloader, *, device=None, threshold=0.5, attention_c
                         "probability_tumor": probability,
                         "threshold": float(threshold),
                         "y_pred": int(probability >= threshold),
+                        "predictive_variance": predictive_variance,
+                        "predictive_entropy": predictive_entropy,
+                        "mc_samples": mc_samples,
+                        "inference_time_seconds": float(inference_time),
                         "view": "Original",
                         "patch_count": count,
                     }
+
                     records.append(record)
+
                     if attention_callback is not None:
-                        attention_callback(record, coords[:count].cpu().numpy(), weights[0])
+                        attention_callback(
+                            record, coords.cpu().numpy(), weights[0]
+                        )
+
     finally:
         model.train(prior_training)
+
     if not records:
         raise ValueError("Evaluation loader produced no slides.")
-    probabilities = [record["probability_tumor"] for record in records]
+
+    probabilities = [
+        record["probability_tumor"] for record in records
+    ]
     labels = [record["y_true"] for record in records]
+
     loss = binary_cross_entropy_loss(
-        torch.tensor(probabilities, dtype=torch.float64), torch.tensor(labels, dtype=torch.float64)
+        torch.tensor(probabilities, dtype=torch.float64),
+        torch.tensor(labels, dtype=torch.float64),
     )
+
     return {
         "loss": float(loss.item()),
         "num_slides": len(records),
         "predictions": records,
-        "metrics": binary_metrics(labels, probabilities, threshold=threshold),
+        "metrics": binary_metrics(
+            labels, probabilities, threshold=threshold
+        ),
     }
