@@ -12,7 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      LUNG_WSI_HISTORY_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+      # The imported source history retains its original authors and messages.
+      LUNG_WSI_HISTORY_REVISION: eea648b2bbf2a9cf5d1a270facd6f9db8252c0e9..${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
