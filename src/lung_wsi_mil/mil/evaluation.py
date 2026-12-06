@@ -50,6 +50,7 @@ def mc_dropout_predict(
     probability_samples = []
     prediction_samples = []
     attention_samples = []
+    patch_probability_samples = []
     started = time.perf_counter()
 
     try:
@@ -59,14 +60,18 @@ def mc_dropout_predict(
 
         with torch.inference_mode():
             for _ in range(num_samples):
-                output = model(features)
+                output = model(
+                    features,
+                    return_patch_probabilities=True,
+                )
 
-                if not isinstance(output, (tuple, list)) or len(output) != 3:
+                if not isinstance(output, (tuple, list)) or len(output) != 4:
                     raise ValueError(
-                        "AMIL must return (probability, prediction, attention)."
+                        "AMIL must return (probability, prediction, "
+                        "attention, patch_probabilities)."
                     )
 
-                probability, prediction, attention = output
+                probability, prediction, attention, patch_probabilities = output
 
                 if not isinstance(probability, torch.Tensor) or probability.numel() != 1:
                     raise ValueError("AMIL must return one probability per WSI.")
@@ -101,13 +106,44 @@ def mc_dropout_predict(
                 ):
                     raise ValueError("Attention weights must be finite and sum to one.")
 
+                if not isinstance(patch_probabilities, torch.Tensor):
+                    raise TypeError("Patch probabilities must be a tensor.")
+
+                if patch_probabilities.shape != (1, features.shape[0]):
+                    raise ValueError(
+                        "Patch probabilities must have shape "
+                        "[1, number_of_patches]."
+                    )
+
+                if (
+                    not torch.isfinite(patch_probabilities).all().item()
+                    or (patch_probabilities < 0).any().item()
+                    or (patch_probabilities > 1).any().item()
+                ):
+                    raise ValueError(
+                        "Patch probabilities must be finite and in [0, 1]."
+                    )
+
                 probability_samples.append(probability_value.detach())
                 prediction_samples.append(prediction.reshape(()).detach())
                 attention_samples.append(attention.squeeze(0).detach())
+                patch_probability_samples.append(
+                    patch_probabilities.squeeze(0).detach()
+                )
 
         probabilities = torch.stack(probability_samples).cpu()
         predictions = torch.stack(prediction_samples).cpu()
         attentions = torch.stack(attention_samples).cpu()
+        patch_probabilities = torch.stack(
+            patch_probability_samples
+        ).cpu()
+
+        mean_patch_probability = patch_probabilities.mean(dim=0)
+        variance_patch_probability = patch_probabilities.var(
+            dim=0,
+            unbiased=False,
+        )
+
         elapsed = time.perf_counter() - started
 
     finally:
@@ -128,6 +164,9 @@ def mc_dropout_predict(
         "probability_samples": probabilities,
         "prediction_samples": predictions,
         "attention_samples": attentions,
+        "patch_probability_samples": patch_probabilities,
+        "mean_patch_probability": mean_patch_probability,
+        "variance_patch_probability": variance_patch_probability,
         "mean_probability": mean_probability,
         "variance_probability": float(probabilities.var(unbiased=False).item()),
         "predictive_entropy": float(predictive_entropy),

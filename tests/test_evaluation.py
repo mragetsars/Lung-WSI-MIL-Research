@@ -95,11 +95,18 @@ def test_mc_dropout_returns_stochastic_samples_and_restores_eval_state():
 
     linear = model.attention_hidden[0]
     dropout = model.attention_hidden[2]
+    patch_dropout = model.patch_dropout
     observed_states = []
 
     def capture_mode(module, inputs, output):
         observed_states.append(
-            (model.training, linear.training, dropout.training, torch.is_grad_enabled())
+            (
+                model.training,
+                linear.training,
+                dropout.training,
+                patch_dropout.training,
+                torch.is_grad_enabled(),
+            )
         )
 
     handle = linear.register_forward_hook(capture_mode)
@@ -112,6 +119,22 @@ def test_mc_dropout_returns_stochastic_samples_and_restores_eval_state():
     assert result["prediction_samples"].shape == (30,)
     assert result["attention_samples"].shape == (30, 32)
     assert result["mean_attention"].shape == (32,)
+
+    assert result["patch_probability_samples"].shape == (30, 32)
+    assert result["mean_patch_probability"].shape == (32,)
+    assert result["variance_patch_probability"].shape == (32,)
+
+    assert torch.isfinite(result["patch_probability_samples"]).all()
+    assert torch.isfinite(result["mean_patch_probability"]).all()
+    assert torch.isfinite(result["variance_patch_probability"]).all()
+
+    assert (
+        (result["patch_probability_samples"] >= 0)
+        & (result["patch_probability_samples"] <= 1)
+    ).all()
+
+    assert (result["variance_patch_probability"] >= 0).all()
+    assert torch.any(result["variance_patch_probability"] > 0)
     assert result["num_samples"] == 30
     assert result["inference_time_seconds"] >= 0
 
@@ -141,7 +164,23 @@ def test_mc_dropout_returns_stochastic_samples_and_restores_eval_state():
     )
 
     assert len(observed_states) == 30
-    assert all(state == (False, False, True, False) for state in observed_states)
+    assert all(
+        state == (False, False, True, True, False)
+        for state in observed_states
+    )
+
+    torch.testing.assert_close(
+        result["mean_patch_probability"],
+        result["patch_probability_samples"].mean(dim=0),
+    )
+
+    torch.testing.assert_close(
+        result["variance_patch_probability"],
+        result["patch_probability_samples"].var(
+            dim=0,
+            unbiased=False,
+        ),
+    )
     assert model.training is False
     assert all(
         torch.equal(before[key], value)
