@@ -53,6 +53,8 @@ class AMIL(nn.Module):
             nn.Dropout(p=self.dropout_rate),
         )
 
+        self.patch_dropout = nn.Dropout(p=self.dropout_rate)
+
         self.attention_score = nn.Linear(
             attention_dim,
             k,
@@ -131,19 +133,35 @@ class AMIL(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
+        *,
+        return_patch_probabilities: bool = False,
     ):
         self._validate_input(x)
 
+        if not isinstance(return_patch_probabilities, bool):
+            raise TypeError("return_patch_probabilities must be a bool.")
+
         attention_weights = self._compute_attention_weights(x)
 
-        bag_representation = self._aggregate_bag(
-            x,
-            attention_weights,
-        )
+        patch_features = self.patch_dropout(x)
+        patch_logits = self.classifier[0](patch_features)
 
-        y_prob = self.classifier(bag_representation)
+        bag_logit = torch.mm(attention_weights, patch_logits)
 
+        y_prob = self.classifier[1](bag_logit)
         y_hat = (y_prob >= self.threshold).float()
+
+        if return_patch_probabilities:
+            patch_probabilities = self.classifier[1](
+                patch_logits
+            ).transpose(1, 0)
+
+            return (
+                y_prob,
+                y_hat,
+                attention_weights,
+                patch_probabilities,
+            )
 
         return (
             y_prob,

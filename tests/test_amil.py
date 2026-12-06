@@ -52,6 +52,8 @@ class AMILContractTests(unittest.TestCase):
         self.assertEqual(defaults['dropout_rate'].default, 0.0)
         self.assertEqual(self.model.dropout_rate, 0.0)
         self.assertIsInstance(self.model.attention_hidden[2], nn.Dropout)
+        self.assertIsInstance(self.model.patch_dropout, nn.Dropout)
+        self.assertEqual(self.model.patch_dropout.p, 0.0)
         linears = [m for m in self.model.modules() if isinstance(m, nn.Linear)]
         self.assertEqual(
             [(m.in_features, m.out_features) for m in linears], [(1024, 128), (128, 1), (1024, 1)]
@@ -132,6 +134,100 @@ class AMILContractTests(unittest.TestCase):
             F.linear(expected_bag, classifier.weight, classifier.bias)
         )
         torch.testing.assert_close(probability, expected_probability, rtol=1e-6, atol=1e-7)
+
+    def test_patch_probabilities_are_optional_and_match_shared_classifier(self):
+        x = torch.randn(17, 1024)
+
+        original_output = self.model(x)
+        self.assertEqual(len(original_output), 3)
+
+        probability, prediction, attention, patch_probabilities = (
+            self.model(
+                x,
+                return_patch_probabilities=True,
+            )
+        )
+
+        self.assertEqual(tuple(probability.shape), (1, 1))
+        self.assertEqual(tuple(prediction.shape), (1, 1))
+        self.assertEqual(tuple(attention.shape), (1, 17))
+        self.assertEqual(tuple(patch_probabilities.shape), (1, 17))
+
+        self.assertTrue(torch.isfinite(patch_probabilities).all())
+        self.assertTrue(
+            ((patch_probabilities >= 0) & (patch_probabilities <= 1)).all()
+        )
+
+        classifier = self.model.classifier[0]
+        patch_logits = F.linear(
+            x,
+            classifier.weight,
+            classifier.bias,
+        )
+
+        expected_patch_probabilities = torch.sigmoid(
+            patch_logits
+        ).transpose(1, 0)
+
+        expected_slide_probability = torch.sigmoid(
+            attention @ patch_logits
+        )
+
+        torch.testing.assert_close(
+            patch_probabilities,
+            expected_patch_probabilities,
+        )
+
+        torch.testing.assert_close(
+            probability,
+            expected_slide_probability,
+        )
+
+    def test_patch_dropout_is_stochastic_in_training_and_disabled_in_eval(self):
+        torch.manual_seed(321)
+
+        model = AMIL(
+            input_dim=8,
+            attention_dim=4,
+            dropout_rate=0.5,
+        )
+
+        x = torch.randn(64, 8)
+
+        model.train()
+
+        first = model(
+            x,
+            return_patch_probabilities=True,
+        )[3]
+
+        second = model(
+            x,
+            return_patch_probabilities=True,
+        )[3]
+
+        self.assertFalse(torch.equal(first, second))
+
+        model.eval()
+
+        first = model(
+            x,
+            return_patch_probabilities=True,
+        )[3]
+
+        second = model(
+            x,
+            return_patch_probabilities=True,
+        )[3]
+
+        torch.testing.assert_close(first, second)
+
+    def test_patch_probability_flag_must_be_boolean(self):
+        with self.assertRaisesRegex(TypeError, "must be a bool"):
+            self.model(
+                torch.randn(5, 1024),
+                return_patch_probabilities=1,
+            )
 
     def test_threshold_below_equal_above_half_is_inclusive(self):
         x = torch.randn(7, 1024)
