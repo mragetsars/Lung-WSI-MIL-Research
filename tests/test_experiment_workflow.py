@@ -214,10 +214,13 @@ def test_nonzero_dropout_rate_is_used_for_training_and_final_evaluation(
 ):
     inputs = make_experiment_inputs(tmp_path / "inputs")
     output = tmp_path / "experiment"
-    config = _config(
-        seeds=(2,),
-        augmentation_enabled=False,
-        dropout_rate=0.25,
+    config = replace(
+        _config(
+            seeds=(2,),
+            augmentation_enabled=False,
+            dropout_rate=0.25,
+        ),
+        heatmap_limit=10,
     )
 
     import lung_wsi_mil.mil.amil as amil_module
@@ -245,9 +248,56 @@ def test_nonzero_dropout_rate_is_used_for_training_and_final_evaluation(
 
     observed_rates.clear()
 
-    evaluate_experiment(output=output)
+    evaluated = evaluate_experiment(
+        output=output,
+        patch_root=inputs["patch_root"],
+    )
 
     assert observed_rates == [0.25]
 
     predictions = pd.read_csv(output / "test/seed_2/predictions.csv")
     assert set(predictions["model_id"]) == {"AMIL-NoAug-MC-Dropout"}
+
+    uncertainty_dir = output / "test/seed_2/patch_uncertainty"
+    csv_paths = sorted(uncertainty_dir.glob("*.csv"))
+    json_paths = sorted(uncertainty_dir.glob("*.json"))
+
+    assert len(csv_paths) == len(predictions)
+    assert len(json_paths) == len(predictions)
+
+    from lung_wsi_mil.visualization.uncertainty import read_patch_uncertainty
+
+    for csv_path in csv_paths:
+        slide_id, coordinates, mean, variance, samples = (
+            read_patch_uncertainty(csv_path)
+        )
+
+        assert slide_id in set(predictions["slide_id"])
+        assert coordinates.ndim == 2
+        assert coordinates.shape[1] == 2
+        assert len(coordinates) > 0
+        assert mean.shape == variance.shape == (len(coordinates),)
+        assert samples == config.mc_samples
+        assert ((mean >= 0) & (mean <= 1)).all()
+        assert (variance >= 0).all()
+        assert (variance <= 0.25 + 1e-8).all()
+
+    tested_summary = read_json(output / "test/seed_2/summary.json")
+
+    assert tested_summary["patch_uncertainty_slides"] == len(predictions)
+    assert tested_summary["uncertainty_maps"] == len(predictions)
+    assert evaluated["uncertainty_maps"] == len(predictions)
+
+    overlay_paths = list(
+        (output / "test/seed_2/uncertainty_maps").glob(
+            "*/uncertainty_overlay.png"
+        )
+    )
+    assert len(overlay_paths) == len(predictions)
+
+    for overlay_path in overlay_paths:
+        assert overlay_path.is_file()
+        assert (overlay_path.parent / "uncertainty_heatmap.png").is_file()
+        assert (overlay_path.parent / "uncertainty_map.json").is_file()
+        assert (overlay_path.parent / "uncertainty_raw.npy").is_file()
+        assert (overlay_path.parent / "coverage.npy").is_file()

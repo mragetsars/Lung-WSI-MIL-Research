@@ -193,6 +193,7 @@ def evaluate_model(
     device=None,
     threshold=0.5,
     attention_callback=None,
+    patch_uncertainty_callback=None,
     mc_samples=0,
 ):
     """Evaluate Original-only bags with optional MC Dropout uncertainty."""
@@ -208,6 +209,11 @@ def evaluate_model(
         for module in model.modules()
     ):
         raise ValueError("MC evaluation requires an active Dropout layer.")
+
+    if patch_uncertainty_callback is not None and not callable(
+        patch_uncertainty_callback
+    ):
+        raise TypeError("patch_uncertainty_callback must be callable.")
 
     target_device = _resolve_device(model, device)
     prior_training = model.training
@@ -260,6 +266,9 @@ def evaluate_model(
                     bag = bag[:count]
                     coords = coords[:count]
 
+                    patch_mean_probability = None
+                    patch_variance_probability = None
+
                     if not bool(torch.isfinite(bag).all()):
                         raise ValueError("Unpadded embeddings must be finite.")
 
@@ -277,6 +286,21 @@ def evaluate_model(
                         inference_time = float(
                             mc_result["inference_time_seconds"]
                         )
+                        patch_mean_probability = (
+                            mc_result["mean_patch_probability"].numpy()
+                        )
+                        patch_variance_probability = (
+                            mc_result["variance_patch_probability"].numpy()
+                        )
+
+                        if (
+                            patch_mean_probability.shape != (count,)
+                            or patch_variance_probability.shape != (count,)
+                        ):
+                            raise ValueError(
+                                "Patch uncertainty must align with the unpadded bag."
+                            )
+
                         weights = (
                             mc_result["mean_attention"]
                             .unsqueeze(0)
@@ -350,6 +374,17 @@ def evaluate_model(
                     if attention_callback is not None:
                         attention_callback(
                             record, coords.cpu().numpy(), weights[0]
+                        )
+
+                    if (
+                        patch_uncertainty_callback is not None
+                        and mc_samples > 0
+                    ):
+                        patch_uncertainty_callback(
+                            record,
+                            coords.cpu().numpy(),
+                            patch_mean_probability,
+                            patch_variance_probability,
                         )
 
     finally:

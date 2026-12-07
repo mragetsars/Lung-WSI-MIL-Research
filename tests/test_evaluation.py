@@ -226,6 +226,59 @@ def test_evaluation_preserves_parameters_and_training_mode_and_exports_attention
     assert all(record["view"] == "Original" for record in result["predictions"])
 
 
+def test_evaluation_exports_patch_uncertainty_to_callback():
+    torch.manual_seed(31)
+
+    model = AMIL(
+        input_dim=2,
+        attention_dim=8,
+        dropout_rate=0.5,
+    )
+
+    batch = make_batch([torch.randn(7, 2)], [1])
+    exported = []
+
+    result = evaluate_model(
+        model,
+        [batch],
+        mc_samples=8,
+        patch_uncertainty_callback=lambda *args: exported.append(args),
+    )
+
+    assert len(exported) == 1
+
+    record, coordinates, mean_probability, variance = exported[0]
+
+    assert record["slide_id"] == "slide-0"
+    assert record["patch_count"] == 7
+
+    assert coordinates.shape == (7, 2)
+    assert mean_probability.shape == (7,)
+    assert variance.shape == (7,)
+
+    assert np.isfinite(mean_probability).all()
+    assert np.isfinite(variance).all()
+
+    assert ((mean_probability >= 0) & (mean_probability <= 1)).all()
+    assert (variance >= 0).all()
+
+    assert result["predictions"][0]["mc_samples"] == 8
+
+
+def test_patch_uncertainty_callback_is_not_called_without_mc():
+    model = AMIL(input_dim=2, attention_dim=4, dropout_rate=0.0)
+    batch = make_batch([torch.randn(5, 2)], [0])
+    exported = []
+
+    evaluate_model(
+        model,
+        [batch],
+        patch_uncertainty_callback=lambda *args: exported.append(args),
+    )
+
+    assert exported == []
+
+
 def test_evaluation_rejects_augmentation_and_misaligned_padding():
     model = AMIL(input_dim=2, attention_dim=3)
     batch = list(make_batch([torch.ones(2, 2), torch.ones(1, 2)], [1, 0]))

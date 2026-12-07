@@ -412,6 +412,10 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
     from lung_wsi_mil.mil.evaluation import evaluate_model
     from lung_wsi_mil.visualization.attention import export_attention, render_from_preprocessing
     from lung_wsi_mil.visualization.figures import plot_repeated_roc, plot_seed_metrics
+    from lung_wsi_mil.visualization.uncertainty import (
+        export_patch_uncertainty,
+        render_uncertainty_from_preprocessing,
+    )
 
     output, features, config, manifest, training, partitions, feature_info = load_frozen_run(
         output, features
@@ -484,6 +488,8 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                     )
                     heatmap_ids = set(_heatmap_slides(frame, config.heatmap_limit))
                     rendered = []
+                    patch_uncertainty_exports = []
+                    uncertainty_maps = []
 
                     def attention_callback(record, coordinates, weights):
                         attention_csv = export_attention(
@@ -503,11 +509,51 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                                 )
                             )
 
+                    def patch_uncertainty_callback(
+                        record,
+                        coordinates,
+                        mean_probability,
+                        variance,
+                    ):
+                        exported = export_patch_uncertainty(
+                            directory / "patch_uncertainty",
+                            record,
+                            coordinates,
+                            mean_probability,
+                            variance,
+                            provenance,
+                        )
+                        patch_uncertainty_exports.append(exported)
+
+                        if (
+                            patch_root is not None
+                            and record["slide_id"] in heatmap_ids
+                        ):
+                            title = record["slide_id"]
+                            if not feature_info["official_provenance_verified"]:
+                                title = "SYNTHETIC / UNVERIFIED · " + title
+
+                            uncertainty_maps.append(
+                                render_uncertainty_from_preprocessing(
+                                    exported,
+                                    patch_root
+                                    / "slides"
+                                    / record["slide_id"]
+                                    / "preprocessing",
+                                    directory
+                                    / "uncertainty_maps"
+                                    / record["slide_id"],
+                                    max_size=config.heatmap_max_size,
+                                    title=title,
+                                )
+                            )
+
                     evaluated = evaluate_model(
                         model,
                         loader,
                         threshold=config.threshold,
                         attention_callback=attention_callback,
+                        patch_uncertainty_callback=patch_uncertainty_callback,
                         mc_samples=(
                             config.mc_samples if config.dropout_rate > 0 else 0
                         ),
@@ -547,6 +593,14 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                         "patient_bootstrap": uncertainty,
                         "test_loss": evaluated["loss"],
                         "attention_slides": len(records),
+                        "patch_uncertainty_slides": len(patch_uncertainty_exports),
+                        "patch_uncertainty_status": (
+                            "generated" if patch_uncertainty_exports else "not_requested"
+                        ),
+                        "uncertainty_maps": len(uncertainty_maps),
+                        "uncertainty_map_status": (
+                            "generated" if uncertainty_maps else "not_requested"
+                        ),
                         "heatmaps": len(rendered),
                         "heatmap_status": "generated" if patch_root else "not_requested",
                         "input_scope": feature_info["input_scope"],
@@ -590,6 +644,12 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                 "seeds": results,
                 "aggregate": aggregate,
                 "attention_slides": sum(item["attention_slides"] for item in results),
+                "patch_uncertainty_slides": sum(
+                    item["patch_uncertainty_slides"] for item in results
+                ),
+                "uncertainty_maps": sum(
+                    item["uncertainty_maps"] for item in results
+                ),
                 "heatmaps": sum(item["heatmaps"] for item in results),
                 "heatmap_status": "generated" if patch_root else "not_requested",
                 "selection_policy": manifest["identity"]["protocol"],
@@ -619,6 +679,7 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                     "",
                     "Patient-cluster bootstrap intervals, exact predictions and curves are saved per seed.",
                     "Raw attention is saved for every test slide; overlays require the preprocessing geometry/thumbnail root.",
+                    "Patch-level MC uncertainty is exported separately; spatial uncertainty overlays are generated for selected slides.",
                     "",
                 ]
             )
