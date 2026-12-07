@@ -94,6 +94,11 @@ def test_complete_25_fit_workflow_selects_before_test_and_exports_spatial_maps(
         assert set(predictions.checkpoint_sha256) == {selection["checkpoint_sha256"]}
         assert (predictions.patch_count > 0).all()
         assert predictions.probability_tumor.between(0, 1).all()
+
+        _assert_calibration_artifacts(
+            output / f"test/seed_{selection['seed']}",
+            predictions,
+        )
         assert predictions.y_pred.equals((predictions.probability_tumor >= 0.5).astype(int))
     with pytest.raises(FileExistsError, match="Final-test output exists"):
         evaluate_experiment(output=output, patch_root=inputs["patch_root"])
@@ -285,6 +290,10 @@ def test_nonzero_dropout_rate_is_used_for_training_and_final_evaluation(
     tested_summary = read_json(output / "test/seed_2/summary.json")
 
     assert tested_summary["patch_uncertainty_slides"] == len(predictions)
+
+    _assert_calibration_artifacts(
+        output / "test/seed_2", predictions
+    )
     assert tested_summary["uncertainty_maps"] == len(predictions)
     assert evaluated["uncertainty_maps"] == len(predictions)
 
@@ -301,3 +310,42 @@ def test_nonzero_dropout_rate_is_used_for_training_and_final_evaluation(
         assert (overlay_path.parent / "uncertainty_map.json").is_file()
         assert (overlay_path.parent / "uncertainty_raw.npy").is_file()
         assert (overlay_path.parent / "coverage.npy").is_file()
+
+
+
+def _assert_calibration_artifacts(directory, predictions):
+    report = read_json(directory / "calibration.json")
+    metrics = read_json(directory / "metrics.json")
+
+    assert report["n_slides"] == len(predictions)
+    assert report["n_bins"] == 10
+    assert not report["calibration_fitted"]
+
+    expected_brier = (
+        (predictions["probability_tumor"] - predictions["y_true"]) ** 2
+    ).mean()
+
+    assert report["brier_score"] == pytest.approx(expected_brier)
+
+    for name in ("brier_score", "ece", "top_label_ece"):
+        assert report[name] == pytest.approx(metrics[name])
+        assert 0 <= report[name] <= 1
+
+    bins = pd.read_csv(directory / "calibration_bins.csv")
+
+    assert len(bins) == 10
+    assert bins["count"].sum() == len(predictions)
+    assert bins["ece_contribution"].sum() == pytest.approx(report["ece"])
+
+    top_bins = pd.read_csv(
+        directory / "top_label_calibration_bins.csv"
+    )
+
+    assert top_bins["count"].sum() == len(predictions)
+
+    assert top_bins["ece_contribution"].sum() == pytest.approx(
+        report["top_label_ece"]
+    )
+
+    assert (directory / "reliability_diagram.png").is_file()
+    assert (directory / "reliability_diagram.svg").is_file()

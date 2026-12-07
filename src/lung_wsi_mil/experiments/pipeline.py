@@ -403,6 +403,7 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
     from lung_wsi_mil.data.mil_dataloader import create_dataset_subset, create_mil_dataloader
     from lung_wsi_mil.data.mil_hdf5_dataset import MILHDF5Dataset
     from lung_wsi_mil.evaluation.metrics import (
+        calibration_report,
         patient_bootstrap_auc,
         prediction_curves,
         summarize_seed_metrics,
@@ -411,7 +412,11 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
     from lung_wsi_mil.mil.amil import AMIL
     from lung_wsi_mil.mil.evaluation import evaluate_model
     from lung_wsi_mil.visualization.attention import export_attention, render_from_preprocessing
-    from lung_wsi_mil.visualization.figures import plot_repeated_roc, plot_seed_metrics
+    from lung_wsi_mil.visualization.figures import (
+        plot_reliability_diagram,
+        plot_repeated_roc,
+        plot_seed_metrics,
+    )
     from lung_wsi_mil.visualization.uncertainty import (
         export_patch_uncertainty,
         render_uncertainty_from_preprocessing,
@@ -578,12 +583,37 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                     )
                     atomic_csv(directory / "predictions.csv", records)
                     atomic_json(directory / "metrics.json", metrics)
+
+                    calibration = calibration_report(
+                        labels, probabilities
+                    )
+
+                    atomic_json(
+                        directory / "calibration.json",
+                        calibration,
+                    )
+
+                    atomic_csv(
+                        directory / "calibration_bins.csv",
+                        calibration["bins"],
+                    )
+
+                    atomic_csv(
+                        directory / "top_label_calibration_bins.csv",
+                        calibration["top_label_bins"],
+                    )
                     atomic_json(directory / "curves.json", prediction_curves(labels, probabilities))
                     atomic_json(directory / "patient_bootstrap.json", uncertainty)
                     label = f"Seed {seed} · fold {fold} selected on validation"
                     if not feature_info["official_provenance_verified"]:
                         label = "SYNTHETIC / UNVERIFIED · " + label
                     plot_seed_metrics(records, metrics, directory / "metrics", title=label)
+
+                    plot_reliability_diagram(
+                        calibration,
+                        directory / "reliability_diagram",
+                        title=label,
+                    )
                     result = {
                         "seed": seed,
                         "selected_fold": fold,
@@ -678,6 +708,8 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                     "Mean/sample SD are descriptive across repeated splits; no pooled independent-cohort AUC is claimed.",
                     "",
                     "Patient-cluster bootstrap intervals, exact predictions and curves are saved per seed.",
+                    "Calibration reports include Brier score, tumor-probability ECE and top-label ECE.",
+                    "Reliability diagrams and bin-level statistics are saved separately for each seed.",
                     "Raw attention is saved for every test slide; overlays require the preprocessing geometry/thumbnail root.",
                     "Patch-level MC uncertainty is exported separately; spatial uncertainty overlays are generated for selected slides.",
                     "",

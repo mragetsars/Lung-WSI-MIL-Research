@@ -160,3 +160,84 @@ def plot_repeated_roc(seed_results, stem, *, title):
         axis.legend(loc="lower right", title="Separate held-out splits")
     style_axis(axis, grid="both")
     save_figure(figure, stem)
+
+
+def plot_reliability_diagram(report, stem, *, title):
+    """Plot tumor-probability and top-label calibration."""
+
+    figure = Figure(
+        figsize=(10, 4.5),
+        layout="constrained",
+    )
+
+    axes = figure.subplots(1, 2)
+
+    specifications = (
+        (
+            report["bins"],
+            report["ece"],
+            "Tumor probability calibration",
+            "Mean predicted tumor probability",
+            "Observed tumor frequency",
+        ),
+        (
+            report["top_label_bins"],
+            report["top_label_ece"],
+            "Top-label calibration",
+            "Mean predicted confidence",
+            "Observed accuracy",
+        ),
+    )
+
+    for axis, spec in zip(axes, specifications, strict=True):
+        bins, ece, heading, xlabel, ylabel = spec
+
+        observed = [
+            row for row in bins if row["count"] > 0
+        ]
+
+        largest_bin = max(
+            row["count"] for row in observed
+        )
+
+        axis.plot(
+            [0, 1],
+            [0, 1],
+            "--",
+            color=BORDER,
+            linewidth=1.2,
+            label="Perfect calibration",
+        )
+
+        axis.scatter(
+            [row["mean_score"] for row in observed],
+            [row["observed_rate"] for row in observed],
+            s=[
+                25 + 100 * row["count"] / largest_bin
+                for row in observed
+            ],
+            color=CHART_COLORS[0],
+            label=f"ECE = {ece:.4f}",
+            zorder=3,
+        )
+
+        axis.set(
+            xlim=(0, 1),
+            ylim=(0, 1),
+            xlabel=xlabel,
+            ylabel=ylabel,
+            title=heading,
+            aspect="equal",
+        )
+
+        axis.legend(loc="upper left")
+        style_axis(axis, grid="both")
+
+    figure.suptitle(
+        f"{title} | Brier = {report['brier_score']:.4f}",
+        fontsize=12,
+        color=INK,
+        weight="semibold",
+    )
+
+    save_figure(figure, stem)
