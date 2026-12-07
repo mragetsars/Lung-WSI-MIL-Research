@@ -75,6 +75,10 @@ def test_complete_25_fit_workflow_selects_before_test_and_exports_spatial_maps(
     assert result["completed_training_fits"] == 25
     assert result["attention_slides"] == 20
     assert result["heatmaps"] == 5
+    assert result["uncertainty_maps"] == 0
+    assert result["patch_uncertainty_slides"] == 0
+    assert len(pd.read_csv(output / "test/research_comparison.csv")) == 5
+    assert not list((output / "test").glob("seed_*/mc_passes_test.csv"))
     assert result["input_scope"] == "SYNTHETIC_OR_UNVERIFIED"
     assert not result["verified_reference_cohort"]
     assert result["aggregate"]["pooled_test_auc"] is None
@@ -220,8 +224,9 @@ def test_invalid_cache_creates_no_experiment_or_fake_results(tmp_path):
     assert not output.exists()
 
 
+@pytest.mark.parametrize("geometry, limit", [(True, 10), (True, 1), (False, 1)])
 def test_nonzero_dropout_rate_is_used_for_training_and_final_evaluation(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, geometry, limit
 ):
     inputs = make_experiment_inputs(tmp_path / "inputs")
     output = tmp_path / "experiment"
@@ -231,7 +236,7 @@ def test_nonzero_dropout_rate_is_used_for_training_and_final_evaluation(
             augmentation_enabled=False,
             dropout_rate=0.25,
         ),
-        heatmap_limit=10,
+        heatmap_limit=limit,
     )
 
     import lung_wsi_mil.mil.amil as amil_module
@@ -259,10 +264,25 @@ def test_nonzero_dropout_rate_is_used_for_training_and_final_evaluation(
 
     observed_rates.clear()
 
+    import lung_wsi_mil.mil.evaluation as evaluation_module
+
+    original_evaluate = evaluation_module.evaluate_model
+    observed_test_policy = []
+
+    def check_policy_before_test(*args, **kwargs):
+        if kwargs.get("patch_filter_threshold") is not None:
+            directory = output / "test/seed_2"
+            for name in ("uncertainty_policy.json", "patch_filter_policy.json", "deterministic_policy.json"):
+                assert (directory / name).is_file()
+            observed_test_policy.append(True)
+        return original_evaluate(*args, **kwargs)
+
+    monkeypatch.setattr(evaluation_module, "evaluate_model", check_policy_before_test)
     evaluated = evaluate_experiment(
         output=output,
-        patch_root=inputs["patch_root"],
+        patch_root=inputs["patch_root"] if geometry else None,
     )
+    assert observed_test_policy == [True]
 
     assert observed_rates == [0.25]
 
@@ -306,15 +326,19 @@ def test_nonzero_dropout_rate_is_used_for_training_and_final_evaluation(
     _assert_calibration_artifacts(
         output / "test/seed_2", predictions
     )
-    assert tested_summary["uncertainty_maps"] == len(predictions)
-    assert evaluated["uncertainty_maps"] == len(predictions)
+    expected_maps = min(limit, len(predictions)) if geometry else 0
+    assert tested_summary["uncertainty_maps"] == expected_maps
+    assert evaluated["uncertainty_maps"] == expected_maps
+    assert evaluated["heatmaps"] == expected_maps
+    _assert_final_research_artifacts(output / "test/seed_2", predictions, config)
+    assert len(pd.read_csv(output / "test/research_comparison.csv")) == 2
 
     overlay_paths = list(
         (output / "test/seed_2/uncertainty_maps").glob(
             "*/uncertainty_overlay.png"
         )
     )
-    assert len(overlay_paths) == len(predictions)
+    assert len(overlay_paths) == expected_maps
 
     for overlay_path in overlay_paths:
         assert overlay_path.is_file()
@@ -322,6 +346,8 @@ def test_nonzero_dropout_rate_is_used_for_training_and_final_evaluation(
         assert (overlay_path.parent / "uncertainty_map.json").is_file()
         assert (overlay_path.parent / "uncertainty_raw.npy").is_file()
         assert (overlay_path.parent / "coverage.npy").is_file()
+        assert (overlay_path.parent / "comparison.png").is_file()
+        assert (overlay_path.parent / "comparison.svg").is_file()
 
 
 
@@ -451,3 +477,63 @@ def _assert_selective_artifacts(
             assert (
                 directory / f"risk_coverage_{name}.{extension}"
             ).is_file()
+
+
+def _assert_final_research_artifacts(directory, predictions, config):
+    import numpy as np
+
+    from lung_wsi_mil.evaluation.research import fit_patch_policy
+
+    validation = pd.read_csv(directory / "uncertainty_validation.csv", float_precision="round_trip")
+    for split, expected in (("validation", validation), ("test", predictions)):
+        raw = pd.read_csv(directory / f"mc_passes_{split}.csv", float_precision="round_trip")
+        assert set(raw.split) == {split}
+        assert set(raw.slide_id) == set(expected.slide_id)
+        assert len(raw) == len(expected) * config.mc_samples
+        for slide, group in raw.groupby("slide_id"):
+            row = expected.loc[expected.slide_id == slide].iloc[0]
+            assert group.mc_pass.tolist() == list(range(1, config.mc_samples + 1))
+            assert group.probability_tumor.mean() == pytest.approx(row.probability_tumor, abs=1e-7)
+            assert group.probability_tumor.var(ddof=0) == pytest.approx(row.predictive_variance, abs=1e-8)
+            assert (np.diff(group.cumulative_pass_seconds) >= 0).all()
+            assert group.cumulative_pass_seconds.iloc[-1] <= row.inference_time_seconds + 1e-9
+        report = read_json(directory / f"mc_sensitivity_{split}.json")
+        assert report["rows"][-1]["mc_samples"] == config.mc_samples
+        assert report["rows"][-1]["mean_absolute_probability_difference_vs_full"] == 0
+        assert not report["test_used_for_selection"]
+
+    patch_policy = read_json(directory / "patch_filter_policy.json")
+    assert patch_policy["fit_split"] == "validation"
+    assert not patch_policy["test_used_for_selection"]
+    variances = []
+    for filename, digest in patch_policy["validation_patch_exports"].items():
+        path = directory / "validation_patch_uncertainty" / filename
+        assert hash_file(path) == digest
+        rows = pd.read_csv(path, float_precision="round_trip")
+        assert set(rows.slide_id) <= set(validation.slide_id)
+        variances.extend(rows.variance_patch_probability.tolist())
+    assert patch_policy["variance_threshold"] == pytest.approx(fit_patch_policy(variances)["variance_threshold"])
+    deterministic = pd.read_csv(directory / "deterministic_test.csv")
+    assert set(deterministic.slide_id) == set(predictions.slide_id)
+    assert set(deterministic.checkpoint_sha256) == set(predictions.checkpoint_sha256)
+    assert set(deterministic.mc_samples) == {0}
+    deterministic_policy = read_json(directory / "deterministic_policy.json")
+    assert deterministic_policy["validation_predictions_sha256"] == hash_file(directory / "deterministic_validation.csv")
+    assert deterministic_policy["policy"]["fit_split"] == "validation"
+    comparison = read_json(directory / "inference_comparison.json")
+    assert comparison["same_checkpoint"] and comparison["same_test_slides"]
+    filtered = pd.read_csv(directory / "patch_filter_predictions.csv")
+    assert set(filtered.slide_id) == set(predictions.slide_id)
+    for _, row in filtered.iterrows():
+        scores = pd.read_csv(directory / "patch_uncertainty" / f"{row.slide_id}.csv", float_precision="round_trip")
+        assert row.retained_patches == (scores.variance_patch_probability <= patch_policy["variance_threshold"]).sum()
+    assert (filtered.retained_patches <= filtered.patch_count).all()
+    assert (filtered.retained_patches >= 0).all()
+    assert filtered.loc[filtered.retained_patches == 0, "filtered_probability"].isna().all()
+    bootstrap = read_json(directory / "patient_bootstrap.json")
+    assert bootstrap["resamples_requested"] == config.bootstrap_resamples
+    assert "brier_score" in bootstrap["intervals"]
+    assert "aurc_variance" in bootstrap["intervals"]
+    assert "selective_risk_entropy" in bootstrap["intervals"]
+    for filename in ("mc_sensitivity_test.png", "mc_sensitivity_test.svg", "uncertainty_distribution.png", "uncertainty_distribution.svg", "patch_filter_report.json", "inference_runtime.json"):
+        assert (directory / filename).is_file()

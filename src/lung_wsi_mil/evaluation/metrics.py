@@ -259,6 +259,9 @@ def summarize_seed_metrics(reports):
         "selective_coverage_variance",
         "selective_risk_entropy",
         "selective_risk_variance",
+        "referral_fraction_entropy",
+        "referral_fraction_variance",
+        "mean_inference_time_seconds",
     )
     summary = {}
     for name in names:

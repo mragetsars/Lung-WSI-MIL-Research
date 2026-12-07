@@ -195,6 +195,15 @@ def train_experiment(*, features, inventory, splits, output, config=None, resume
                 "test_used_for_selection": False,
             },
             "optimizer": "Adam",
+            "research_diagnostics": {
+                "mc_prefix_counts": "min(T, 5), min(T, 10), min(T, 20), T; unique sorted",
+                "mc_prefix_use": "descriptive only; no selection on test",
+                "patch_filter_target": 0.8,
+                "patch_filter_fit_split": "selected_checkpoint_validation",
+                "patch_filter_control": "same checkpoint deterministic; matched random patch count",
+                "comparison": "same-checkpoint deterministic versus MC, plus separately trained baseline externally",
+                "bootstrap": "patient-cluster percentile; frozen policies",
+            },
         },
     }
     run_fingerprint = fingerprint(identity)
@@ -415,9 +424,18 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
     from lung_wsi_mil.data.mil_hdf5_dataset import MILHDF5Dataset
     from lung_wsi_mil.evaluation.metrics import (
         calibration_report,
-        patient_bootstrap_auc,
         prediction_curves,
         summarize_seed_metrics,
+    )
+    from lung_wsi_mil.evaluation.research import (
+        fit_patch_policy,
+        inference_comparison,
+        mc_prefix_report,
+        patch_filter_report,
+        patient_bootstrap_metrics,
+        raw_mc_rows,
+        runtime_report,
+        uncertainty_distribution,
     )
     from lung_wsi_mil.evaluation.selective import (
         apply_uncertainty_policy,
@@ -430,10 +448,13 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
     from lung_wsi_mil.mil.evaluation import evaluate_model
     from lung_wsi_mil.visualization.attention import export_attention, render_from_preprocessing
     from lung_wsi_mil.visualization.figures import (
+        plot_map_comparison,
+        plot_mc_sensitivity,
         plot_reliability_diagram,
         plot_repeated_roc,
         plot_risk_coverage,
         plot_seed_metrics,
+        plot_uncertainty_distribution,
     )
     from lung_wsi_mil.visualization.uncertainty import (
         export_patch_uncertainty,
@@ -527,6 +548,24 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                         config.mc_samples if config.dropout_rate > 0 else 0
                     )
 
+                    validation_raw, test_raw = [], []
+                    validation_patch_scores = []
+                    validation_patch_paths = []
+                    patch_policy = None
+                    deterministic_policy = None
+
+                    def validation_mc_callback(record, probabilities, elapsed):
+                        validation_raw.extend(raw_mc_rows(record, probabilities, elapsed, provenance, "validation"))
+
+                    def test_mc_callback(record, probabilities, elapsed):
+                        test_raw.extend(raw_mc_rows(record, probabilities, elapsed, provenance, "test"))
+
+                    def validation_patch_callback(record, coordinates, mean_probability, variance):
+                        exported = export_patch_uncertainty(directory / "validation_patch_uncertainty",
+                                                            record, coordinates, mean_probability, variance, provenance)
+                        validation_patch_paths.append(exported)
+                        validation_patch_scores.append(np.asarray(variance, dtype=np.float64).copy())
+
                     seed_everything(derived_seed(seed, fold, 101))
 
                     validation = evaluate_model(
@@ -534,6 +573,8 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                         validation_loader,
                         threshold=config.threshold,
                         mc_samples=mc_count,
+                        mc_samples_callback=validation_mc_callback,
+                        patch_uncertainty_callback=validation_patch_callback,
                     )
 
                     validation_records = validation["predictions"]
@@ -575,6 +616,32 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                             "test_used_for_selection": False,
                         },
                     )
+
+                    if mc_count:
+                        atomic_csv(directory / "mc_passes_validation.csv", validation_raw)
+                        validation_sensitivity = mc_prefix_report(validation_records, validation_raw, threshold=config.threshold)
+                        atomic_json(directory / "mc_sensitivity_validation.json", validation_sensitivity)
+                        atomic_csv(directory / "mc_sensitivity_validation.csv", validation_sensitivity["rows"])
+                        if {path.stem for path in validation_patch_paths} != set(validation_frame.slide_id):
+                            raise ValueError("Validation patch uncertainty coverage mismatch.")
+                        patch_policy = fit_patch_policy(np.concatenate(validation_patch_scores))
+                        atomic_json(directory / "patch_filter_policy.json", {
+                            **patch_policy, "provenance": provenance, "mc_samples": mc_count,
+                            "validation_patch_exports": {p.name: hash_file(p) for p in validation_patch_paths},
+                        })
+                        validation_patch_scores.clear()
+                        # Freeze the deterministic comparator's independent entropy policy before test.
+                        seed_everything(derived_seed(seed, fold, 103))
+                        deterministic_validation = evaluate_model(model, validation_loader, threshold=config.threshold)["predictions"]
+                        if {r["slide_id"] for r in deterministic_validation} != set(validation_frame.slide_id):
+                            raise ValueError("Deterministic validation coverage mismatch.")
+                        deterministic_policy = fit_uncertainty_policy(uncertainty_measures(deterministic_validation)["entropy"])
+                        deterministic_validation_path = directory / "deterministic_validation.csv"
+                        atomic_csv(deterministic_validation_path, [{**provenance, **r} for r in deterministic_validation])
+                        atomic_json(directory / "deterministic_policy.json", {
+                            "provenance": provenance, "policy": deterministic_policy,
+                            "validation_predictions_sha256": hash_file(deterministic_validation_path),
+                        })
 
                     # Separate random stream for held-out MC evaluation.
                     seed_everything(derived_seed(seed, fold, 102))
@@ -647,6 +714,8 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                         threshold=config.threshold,
                         attention_callback=attention_callback,
                         patch_uncertainty_callback=patch_uncertainty_callback,
+                        mc_samples_callback=test_mc_callback,
+                        patch_filter_threshold=patch_policy["variance_threshold"] if patch_policy else None,
                         mc_samples=(
                             config.mc_samples if config.dropout_rate > 0 else 0
                         ),
@@ -662,6 +731,49 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                     )
                     metrics = evaluated["metrics"]
                     metrics["n_patients"] = len({row["patient_id"] for row in records})
+
+                    runtime = runtime_report(records)
+                    metrics["mean_inference_time_seconds"] = runtime["mean_seconds"]
+                    atomic_json(directory / "inference_runtime.json", runtime)
+                    distributions = uncertainty_distribution(records)
+                    atomic_json(directory / "uncertainty_distribution.json", {"groups": distributions["groups"], "interpretation": distributions["interpretation"]})
+                    atomic_csv(directory / "uncertainty_distribution.csv", distributions["rows"])
+                    diagnostic_title = f"Seed {seed} · held-out slides"
+                    if not feature_info["official_provenance_verified"]:
+                        diagnostic_title = "SYNTHETIC / UNVERIFIED · " + diagnostic_title
+                    plot_uncertainty_distribution(distributions, directory / "uncertainty_distribution", title=diagnostic_title)
+
+                    if mc_count:
+                        if len(patch_uncertainty_exports) != len(records) or {p.stem for p in patch_uncertainty_exports} != set(frame.slide_id):
+                            raise ValueError("Test patch uncertainty export coverage mismatch.")
+                        expected_maps = heatmap_ids if patch_root is not None else set()
+                        if len(uncertainty_maps) != len(expected_maps) or {m["slide_id"] for m in uncertainty_maps} != expected_maps:
+                            raise ValueError("Uncertainty map coverage mismatch.")
+                        if {m["slide_id"] for m in rendered} != expected_maps:
+                            raise ValueError("Attention and uncertainty map slides differ.")
+                        by_id = {r["slide_id"]: r for r in records}
+                        for slide_id in sorted(expected_maps):
+                            plot_map_comparison(directory / "heatmaps" / slide_id,
+                                                directory / "uncertainty_maps" / slide_id,
+                                                patch_root / "slides" / slide_id / "preprocessing",
+                                                by_id[slide_id], directory / "uncertainty_maps" / slide_id / "comparison",
+                                                title=f"{diagnostic_title} · {slide_id}")
+                        atomic_csv(directory / "mc_passes_test.csv", test_raw)
+                        sensitivity = mc_prefix_report(records, test_raw, threshold=config.threshold)
+                        atomic_json(directory / "mc_sensitivity_test.json", sensitivity)
+                        atomic_csv(directory / "mc_sensitivity_test.csv", sensitivity["rows"])
+                        plot_mc_sensitivity(sensitivity, directory / "mc_sensitivity_test", title=diagnostic_title)
+                        # No retraining or checkpoint change: contrast only inference mode.
+                        seed_everything(derived_seed(seed, fold, 104))
+                        deterministic = evaluate_model(model, loader, threshold=config.threshold)["predictions"]
+                        atomic_csv(directory / "deterministic_test.csv", [{**provenance, **r} for r in deterministic])
+                        comparison = inference_comparison(records, deterministic, deterministic_policy, threshold=config.threshold)
+                        atomic_json(directory / "inference_comparison.json", comparison)
+                        filtering = patch_filter_report(evaluated["patch_filter_predictions"], deterministic, threshold=config.threshold)
+                        atomic_csv(directory / "patch_filter_predictions.csv", filtering.pop("rows"))
+                        atomic_json(directory / "patch_filter_report.json", filtering)
+                    elif patch_uncertainty_exports or uncertainty_maps or test_raw or evaluated["patch_filter_predictions"]:
+                        raise ValueError("Unexpected MC artifacts for a deterministic baseline.")
 
                     selective_reports = {}
 
@@ -701,6 +813,7 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                         metrics[f"selective_risk_{name}"] = (
                             operating_point["accepted"]["risk"]
                         )
+                        metrics[f"referral_fraction_{name}"] = 1.0 - operating_point["coverage"]
 
                         atomic_csv(
                             directory / f"risk_coverage_{name}.csv",
@@ -721,12 +834,9 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                         directory / "selective_prediction.json",
                         selective_reports,
                     )
-                    uncertainty = patient_bootstrap_auc(
-                        labels,
-                        probabilities,
-                        [row["patient_id"] for row in records],
-                        resamples=config.bootstrap_resamples,
-                        seed=seed,
+                    uncertainty = patient_bootstrap_metrics(
+                        records, policies, threshold=config.threshold,
+                        resamples=config.bootstrap_resamples, seed=seed,
                     )
                     atomic_csv(directory / "predictions.csv", records)
                     atomic_json(directory / "metrics.json", metrics)
@@ -769,6 +879,12 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                         "metrics": metrics,
                         "patient_bootstrap": uncertainty,
                         "test_loss": evaluated["loss"],
+                        "research_diagnostics": {
+                            "mc_raw_and_sensitivity": bool(mc_count),
+                            "same_checkpoint_comparison": bool(mc_count),
+                            "patch_filter_ablation": bool(mc_count),
+                            "runtime": runtime,
+                        },
                         "attention_slides": len(records),
                         "patch_uncertainty_slides": len(patch_uncertainty_exports),
                         "patch_uncertainty_status": (
@@ -832,6 +948,33 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                 "selection_policy": manifest["identity"]["protocol"],
                 "pooled_predictions_note": "Combined CSV is for traceability only; repeated slides across seeds are not independent samples.",
             }
+            comparison_rows = []
+            for item in results:
+                seed_directory = test / f"seed_{item['seed']}"
+                if config.dropout_rate > 0:
+                    comparison = read_json(seed_directory / "inference_comparison.json")
+                    for mode, value in comparison["modes"].items():
+                        m = value["metrics"]
+                        referral = (1.0 - value["selective_entropy"]["coverage"] if mode == "deterministic"
+                                    else item["metrics"]["referral_fraction_entropy"])
+                        comparison_rows.append({"seed": item["seed"], "model_id": config.model_id,
+                            "inference_mode": mode, "checkpoint_sha256": item["checkpoint_sha256"],
+                            "mc_samples": value["mc_samples"],
+                            **{k: m[k] for k in ("auroc", "accuracy", "sensitivity", "specificity", "balanced_accuracy", "brier_score", "ece", "top_label_ece")},
+                            "aurc_entropy": value["aurc_entropy"], "referral_fraction_entropy": referral,
+                            "aurc_variance": item["metrics"].get("aurc_variance") if mode == "mc" else None,
+                            "referral_fraction_variance": item["metrics"].get("referral_fraction_variance") if mode == "mc" else None,
+                            "mean_inference_time_seconds": value["runtime"]["mean_seconds"]})
+                else:
+                    m = item["metrics"]
+                    comparison_rows.append({"seed": item["seed"], "model_id": config.model_id,
+                        "inference_mode": "deterministic", "checkpoint_sha256": item["checkpoint_sha256"],
+                        "mc_samples": 0,
+                        **{k: m[k] for k in ("auroc", "accuracy", "sensitivity", "specificity", "balanced_accuracy", "brier_score", "ece", "top_label_ece")},
+                        "aurc_entropy": m["aurc_entropy"], "referral_fraction_entropy": m["referral_fraction_entropy"],
+                        "aurc_variance": None, "referral_fraction_variance": None,
+                        "mean_inference_time_seconds": m["mean_inference_time_seconds"]})
+            atomic_csv(test / "research_comparison.csv", comparison_rows)
             atomic_json(test / "summary.json", summary)
             lines = [
                 "# Final held-out AMIL results",
@@ -859,6 +1002,11 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                     "Reliability diagrams and bin-level statistics are saved separately for each seed.",
                     "Risk-coverage curves use entropy and MC variance when available.",
                     "Acceptance thresholds and uncertainty group boundaries are fitted on validation only.",
+                    "Patient-cluster confidence intervals include calibration and selective metrics; models/policies are not refitted during bootstrap.",
+                    "MC-pass probabilities, nested-prefix sensitivity and same-checkpoint deterministic controls are saved for MC models.",
+                    "Patch filtering is exploratory deterministic re-inference with validation-only pooled variance threshold and a matched-size random control.",
+                    "Runtime excludes feature extraction and map generation. Referral is a research simulation, not clinical acceptance.",
+                    "Patch scores are weakly supervised, not tumor masks or confirmed artifacts. No improvement is assumed in advance.",
                     "Raw attention is saved for every test slide; overlays require the preprocessing geometry/thumbnail root.",
                     "Patch-level MC uncertainty is exported separately; spatial uncertainty overlays are generated for selected slides.",
                     "",

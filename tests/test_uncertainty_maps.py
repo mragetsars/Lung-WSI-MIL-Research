@@ -27,7 +27,7 @@ def test_uncertainty_export_and_read_roundtrip(tmp_path):
         dtype=np.int64,
     )
     mean = np.array([0.2, 0.7, 0.9])
-    variance = np.array([0.01, 0.08, 0.15])
+    variance = np.array([0.01, 0.08, 0.04])
 
     path = export_patch_uncertainty(
         tmp_path,
@@ -238,3 +238,9 @@ def test_uncertainty_render_uses_source_geometry_and_rejects_misalignment(
             tmp_path / "misaligned-map",
             max_size=128,
         )
+
+
+def test_uncertainty_rejects_impossible_variance_given_mean(tmp_path):
+    with pytest.raises(ValueError, match="mean-dependent"):
+        export_patch_uncertainty(tmp_path, {**make_record(), "patch_count": 1},
+                                 np.array([[0, 0]], dtype=np.int64), [0.9], [0.15], {})

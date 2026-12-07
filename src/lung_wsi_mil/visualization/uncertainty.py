@@ -62,6 +62,9 @@ def _validate_patch_uncertainty(coordinates, mean_probability, variance):
             "Patch probability variance must be finite and in [0,0.25]."
         )
 
+    if (variance > mean_probability * (1.0 - mean_probability) + 1e-7).any():
+        raise ValueError("Patch variance exceeds its mean-dependent Bernoulli bound.")
+
     return coordinates, mean_probability, variance
 
 
@@ -250,7 +253,7 @@ def rasterize_uncertainty(
 
     _, _, variance = _validate_patch_uncertainty(
         coordinates,
-        np.zeros(len(coordinates), dtype=np.float64),
+        np.full(len(coordinates), 0.5, dtype=np.float64),
         variance,
     )
 
