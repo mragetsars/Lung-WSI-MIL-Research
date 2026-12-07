@@ -241,3 +241,51 @@ def plot_reliability_diagram(report, stem, *, title):
     )
 
     save_figure(figure, stem)
+
+
+def plot_risk_coverage(report, stem, *, title):
+    """Plot the exact right-endpoint AURC convention."""
+    figure = Figure(
+        figsize=(6.3, 5.2),
+        layout="constrained",
+    )
+    axis = figure.subplots()
+
+    points = report["points"]
+
+    coverage = [0.0] + [
+        row["coverage"] for row in points
+    ]
+
+    risk = [points[0]["risk"]] + [
+        row["risk"] for row in points
+    ]
+
+    axis.step(
+        coverage,
+        risk,
+        where="pre",
+        linewidth=2,
+        color=CHART_COLORS[0],
+        label=f"AURC = {report['aurc']:.4f}",
+    )
+
+    axis.axhline(
+        report["full_coverage_risk"],
+        linestyle="--",
+        color=BORDER,
+        label="Full-coverage risk",
+    )
+
+    axis.set(
+        xlim=(0, 1),
+        ylim=(0, 1.02),
+        xlabel="Coverage",
+        ylabel="Classification error among accepted slides",
+        title=title,
+    )
+
+    axis.legend(loc="best")
+    style_axis(axis, grid="both")
+
+    save_figure(figure, stem)

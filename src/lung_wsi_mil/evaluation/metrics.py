@@ -253,6 +253,12 @@ def summarize_seed_metrics(reports):
         "ece",
         "top_label_ece",
         "log_loss",
+        "aurc_entropy",
+        "aurc_variance",
+        "selective_coverage_entropy",
+        "selective_coverage_variance",
+        "selective_risk_entropy",
+        "selective_risk_variance",
     )
     summary = {}
     for name in names:

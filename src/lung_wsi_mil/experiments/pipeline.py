@@ -28,7 +28,11 @@ from lung_wsi_mil.experiments.inputs import (
     validate_features,
     validate_partitions,
 )
-from lung_wsi_mil.experiments.reproducibility import configure_runtime
+from lung_wsi_mil.experiments.reproducibility import (
+    configure_runtime,
+    derived_seed,
+    seed_everything,
+)
 from lung_wsi_mil.paths import PACKAGE_ROOT, PROJECT_ROOT
 
 
@@ -183,6 +187,13 @@ def train_experiment(*, features, inventory, splits, output, config=None, resume
             "checkpoint_selection": "validation_auroc_then_loss",
             "final_model_selection": "best_validation_fold_then_lowest_fold_index",
             "test_threshold": config.threshold,
+            "uncertainty_policy": {
+                "fit_split": "selected_checkpoint_validation",
+                "target_coverage": 0.8,
+                "group_boundaries": "validation_tertiles_nearest_rank",
+                "tie_policy": "accept_equal_scores_together",
+                "test_used_for_selection": False,
+            },
             "optimizer": "Adam",
         },
     }
@@ -408,6 +419,12 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
         prediction_curves,
         summarize_seed_metrics,
     )
+    from lung_wsi_mil.evaluation.selective import (
+        apply_uncertainty_policy,
+        fit_uncertainty_policy,
+        risk_coverage_curve,
+        uncertainty_measures,
+    )
     from lung_wsi_mil.experiments.artifacts import load_checkpoint
     from lung_wsi_mil.mil.amil import AMIL
     from lung_wsi_mil.mil.evaluation import evaluate_model
@@ -415,6 +432,7 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
     from lung_wsi_mil.visualization.figures import (
         plot_reliability_diagram,
         plot_repeated_roc,
+        plot_risk_coverage,
         plot_seed_metrics,
     )
     from lung_wsi_mil.visualization.uncertainty import (
@@ -491,6 +509,76 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                         selection["checkpoint_sha256"],
                         model_id=config.model_id,
                     )
+                    validation_frame = partitions[seed][f"fold_{fold}_val"]
+
+                    if set(validation_frame.patient_id) & set(frame.patient_id):
+                        raise ValueError(
+                            "Validation and test patients must not overlap."
+                        )
+
+                    validation_loader = create_mil_dataloader(
+                        create_dataset_subset(dataset, validation_frame),
+                        config.batch_size,
+                        num_workers=config.num_workers,
+                        view_indices=(0,),
+                    )
+
+                    mc_count = (
+                        config.mc_samples if config.dropout_rate > 0 else 0
+                    )
+
+                    seed_everything(derived_seed(seed, fold, 101))
+
+                    validation = evaluate_model(
+                        model,
+                        validation_loader,
+                        threshold=config.threshold,
+                        mc_samples=mc_count,
+                    )
+
+                    validation_records = validation["predictions"]
+
+                    if (
+                        set(row["slide_id"] for row in validation_records)
+                        != set(validation_frame.slide_id)
+                    ):
+                        raise ValueError("Validation prediction coverage mismatch.")
+
+                    validation_path = directory / "uncertainty_validation.csv"
+
+                    atomic_csv(
+                        validation_path,
+                        [
+                            {**provenance, **row}
+                            for row in validation_records
+                        ],
+                    )
+
+                    policies = {
+                        name: fit_uncertainty_policy(scores)
+                        for name, scores in uncertainty_measures(
+                            validation_records
+                        ).items()
+                    }
+
+                    atomic_json(
+                        directory / "uncertainty_policy.json",
+                        {
+                            "provenance": provenance,
+                            "fit_split": "validation",
+                            "selected_fold": fold,
+                            "mc_samples": mc_count,
+                            "validation_predictions_sha256": hash_file(
+                                validation_path
+                            ),
+                            "policies": policies,
+                            "test_used_for_selection": False,
+                        },
+                    )
+
+                    # Separate random stream for held-out MC evaluation.
+                    seed_everything(derived_seed(seed, fold, 102))
+
                     heatmap_ids = set(_heatmap_slides(frame, config.heatmap_limit))
                     rendered = []
                     patch_uncertainty_exports = []
@@ -574,6 +662,65 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                     )
                     metrics = evaluated["metrics"]
                     metrics["n_patients"] = len({row["patient_id"] for row in records})
+
+                    selective_reports = {}
+
+                    test_measures = uncertainty_measures(records)
+
+                    if set(test_measures) != set(policies):
+                        raise ValueError(
+                            "Validation and test uncertainty measures differ."
+                        )
+
+                    for name, scores in test_measures.items():
+                        curve = risk_coverage_curve(
+                            labels,
+                            probabilities,
+                            scores,
+                            threshold=config.threshold,
+                        )
+
+                        operating_point = apply_uncertainty_policy(
+                            labels,
+                            probabilities,
+                            scores,
+                            policies[name],
+                            threshold=config.threshold,
+                        )
+
+                        selective_reports[name] = {
+                            "curve": curve,
+                            "validation_policy_on_test": operating_point,
+                            "measure": name,
+                        }
+
+                        metrics[f"aurc_{name}"] = curve["aurc"]
+                        metrics[f"selective_coverage_{name}"] = (
+                            operating_point["coverage"]
+                        )
+                        metrics[f"selective_risk_{name}"] = (
+                            operating_point["accepted"]["risk"]
+                        )
+
+                        atomic_csv(
+                            directory / f"risk_coverage_{name}.csv",
+                            curve["points"],
+                        )
+
+                        plot_risk_coverage(
+                            curve,
+                            directory / f"risk_coverage_{name}",
+                            title=(
+                                f"Seed {seed} · {name}"
+                                if feature_info["official_provenance_verified"]
+                                else f"SYNTHETIC / UNVERIFIED · {name}"
+                            ),
+                        )
+
+                    atomic_json(
+                        directory / "selective_prediction.json",
+                        selective_reports,
+                    )
                     uncertainty = patient_bootstrap_auc(
                         labels,
                         probabilities,
@@ -710,6 +857,8 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                     "Patient-cluster bootstrap intervals, exact predictions and curves are saved per seed.",
                     "Calibration reports include Brier score, tumor-probability ECE and top-label ECE.",
                     "Reliability diagrams and bin-level statistics are saved separately for each seed.",
+                    "Risk-coverage curves use entropy and MC variance when available.",
+                    "Acceptance thresholds and uncertainty group boundaries are fitted on validation only.",
                     "Raw attention is saved for every test slide; overlays require the preprocessing geometry/thumbnail root.",
                     "Patch-level MC uncertainty is exported separately; spatial uncertainty overlays are generated for selected slides.",
                     "",

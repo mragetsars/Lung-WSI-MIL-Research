@@ -95,6 +95,12 @@ def test_complete_25_fit_workflow_selects_before_test_and_exports_spatial_maps(
         assert (predictions.patch_count > 0).all()
         assert predictions.probability_tumor.between(0, 1).all()
 
+        _assert_selective_artifacts(
+            output / f"test/seed_{selection['seed']}",
+            predictions,
+            expected_measures={"entropy"},
+        )
+
         _assert_calibration_artifacts(
             output / f"test/seed_{selection['seed']}",
             predictions,
@@ -291,6 +297,12 @@ def test_nonzero_dropout_rate_is_used_for_training_and_final_evaluation(
 
     assert tested_summary["patch_uncertainty_slides"] == len(predictions)
 
+    _assert_selective_artifacts(
+        output / "test/seed_2",
+        predictions,
+        expected_measures={"entropy", "variance"},
+    )
+
     _assert_calibration_artifacts(
         output / "test/seed_2", predictions
     )
@@ -349,3 +361,93 @@ def _assert_calibration_artifacts(directory, predictions):
 
     assert (directory / "reliability_diagram.png").is_file()
     assert (directory / "reliability_diagram.svg").is_file()
+
+
+
+def _assert_selective_artifacts(
+    directory, predictions, *, expected_measures
+):
+    from lung_wsi_mil.evaluation.selective import (
+        fit_uncertainty_policy,
+    )
+
+    policy_document = read_json(
+        directory / "uncertainty_policy.json"
+    )
+
+    validation_path = directory / "uncertainty_validation.csv"
+
+    validation = pd.read_csv(validation_path)
+
+    assert policy_document["fit_split"] == "validation"
+    assert not policy_document["test_used_for_selection"]
+
+    assert policy_document["validation_predictions_sha256"] == (
+        hash_file(validation_path)
+    )
+
+    assert not set(validation.patient_id) & set(predictions.patient_id)
+    assert not set(validation.slide_id) & set(predictions.slide_id)
+
+    assert set(validation.checkpoint_sha256) == set(
+        predictions.checkpoint_sha256
+    )
+
+    assert set(validation.mc_samples) == set(predictions.mc_samples)
+    assert set(validation.view) == {"Original"}
+
+    reports = read_json(
+        directory / "selective_prediction.json"
+    )
+
+    assert set(reports) == expected_measures
+
+    columns = {
+        "entropy": "predictive_entropy",
+        "variance": "predictive_variance",
+    }
+
+    for name in expected_measures:
+        policy = policy_document["policies"][name]
+
+        expected = fit_uncertainty_policy(
+            validation[columns[name]].to_numpy()
+        )
+
+        for field in (
+            "acceptance_threshold",
+            "low_upper",
+            "medium_upper",
+        ):
+            assert policy[field] == pytest.approx(expected[field])
+
+        report = reports[name]
+        curve = report["curve"]
+
+        assert 0 <= curve["aurc"] <= 1
+
+        assert curve["points"][-1]["coverage"] == 1
+
+        full_risk = (
+            predictions.y_pred != predictions.y_true
+        ).mean()
+
+        assert curve["full_coverage_risk"] == pytest.approx(full_risk)
+
+        result = report["validation_policy_on_test"]
+
+        expected_coverage = (
+            predictions[columns[name]] <= policy["acceptance_threshold"]
+        ).mean()
+
+        assert result["coverage"] == pytest.approx(expected_coverage)
+
+        assert sum(
+            group["count"]
+            for group in result["groups"].values()
+        ) == len(predictions)
+
+        for extension in ("csv", "png", "svg"):
+            assert (
+                directory / f"risk_coverage_{name}.{extension}"
+            ).is_file()
