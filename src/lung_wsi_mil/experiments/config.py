@@ -26,6 +26,7 @@ class ExperimentConfig:
     heatmap_max_size: int = 1024
     allow_unverified_features: bool = False
     augmentation_enabled: bool = True
+    robustness_weight: float | None = None
 
     def __post_init__(self):
         object.__setattr__(self, "seeds", tuple(self.seeds))
@@ -79,16 +80,38 @@ class ExperimentConfig:
         if not isinstance(self.augmentation_enabled, bool):
             raise ValueError("augmentation_enabled must be a boolean.")
 
+        if self.robustness_weight is not None:
+            value = self.robustness_weight
+            if (
+                self.augmentation_enabled
+                or isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or value < 0
+            ):
+                raise ValueError(
+                    "robustness_weight must be nonnegative and requires augmentation_enabled=false."
+                )
+
     @property
     def model_id(self):
+        if self.robustness_weight is not None:
+            return "AMIL-Model-X" if self.robustness_weight else "AMIL-Model-X-AugOnly"
         return "AMIL" if self.augmentation_enabled else "AMIL-NoAug"
 
     @property
     def training_views(self):
+        if self.robustness_weight is not None:
+            from lung_wsi_mil.robustness.conditions import TRAIN_CONDITIONS
+
+            return ["Original", *TRAIN_CONDITIONS]
         return ["Original", "Aug1", "Aug2"] if self.augmentation_enabled else ["Original"]
 
     def to_dict(self):
-        return asdict(self)
+        result = asdict(self)
+        if self.robustness_weight is None:
+            result.pop("robustness_weight")
+        return result
 
     @classmethod
     def from_dict(cls, values):

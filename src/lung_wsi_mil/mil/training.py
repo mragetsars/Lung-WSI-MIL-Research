@@ -161,6 +161,8 @@ def train_batch(
     batch: Any,
     device: str | torch.device | None = None,
     eps: float = 1e-5,
+    *,
+    probability_penalty=None,
 ) -> dict[str, float | int]:
     """Optimize one padded batch and report the mean loss over its view-bags."""
     if not isinstance(optimizer, Optimizer):
@@ -215,6 +217,9 @@ def train_batch(
         eps=eps,
     )
 
+    if probability_penalty is not None:
+        loss = loss + probability_penalty(y_prob, slide_ids, batch[5])
+
     if not torch.isfinite(loss).item():
         raise FloatingPointError("Training loss is not finite.")
 
@@ -234,6 +239,8 @@ def train_one_epoch(
     optimizer: Optimizer,
     device: str | torch.device | None = None,
     eps: float = 1e-5,
+    *,
+    probability_penalty=None,
 ) -> dict[str, float | int]:
     """Train all batches, weighting loss by bag count and counting unique slides."""
     if not isinstance(optimizer, Optimizer):
@@ -257,6 +264,7 @@ def train_one_epoch(
             batch=batch,
             device=device,
             eps=eps,
+            probability_penalty=probability_penalty,
         )
 
         batch_bags = int(batch_result["num_bags"])

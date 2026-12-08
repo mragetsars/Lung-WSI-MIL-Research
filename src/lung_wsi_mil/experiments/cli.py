@@ -54,6 +54,9 @@ def main(argv=None):
         )
         command.add_argument("--splits", type=Path, default=PROJECT_ROOT / "splits")
         command.add_argument("--config", type=Path)
+        command.add_argument(
+            "--robustness-cache", type=Path, help="Aligned Model X sidecar directory."
+        )
         command.add_argument("--epochs", type=int)
         command.add_argument("--patience", type=int)
         command.add_argument("--batch-size", type=int)
@@ -140,6 +143,17 @@ def main(argv=None):
                     "requested_seeds": list(config.seeds),
                     "folds_per_seed": config.folds,
                 }
+                if config.robustness_weight is not None:
+                    from lung_wsi_mil.robustness.cache import training_sidecars
+
+                    report["robustness_sha256"] = {
+                        name: info["sha256"]
+                        for name, (_, info) in training_sidecars(
+                            args.robustness_cache, args.features, report
+                        ).items()
+                    }
+                elif args.robustness_cache is not None:
+                    raise ValueError("A robustness cache requires a Model X configuration.")
             else:
                 report = train_experiment(
                     features=args.features,
@@ -148,6 +162,7 @@ def main(argv=None):
                     output=args.output,
                     config=config,
                     resume=args.resume,
+                    robustness_cache=args.robustness_cache,
                 )
                 if args.command == "run":
                     report = evaluate_experiment(

@@ -33,7 +33,7 @@ from lung_wsi_mil.paths import PACKAGE_ROOT, PROJECT_ROOT
 
 
 def code_identity():
-    roots = ("data", "mil", "evaluation", "experiments", "visualization")
+    roots = ("data", "mil", "evaluation", "experiments", "visualization", "robustness")
     paths = [PACKAGE_ROOT / "paths.py"]
     for name in roots:
         paths.extend((PACKAGE_ROOT / name).rglob("*.py"))
@@ -141,7 +141,9 @@ def select_final_fold(summaries):
     )
 
 
-def train_experiment(*, features, inventory, splits, output, config=None, resume=False):
+def train_experiment(
+    *, features, inventory, splits, output, config=None, resume=False, robustness_cache=None
+):
     """Preflight every fold, freeze inputs/protocol, then fit without test inference."""
     features, inventory, splits, output = [
         Path(path).expanduser().resolve() for path in (features, inventory, splits, output)
@@ -169,6 +171,17 @@ def train_experiment(*, features, inventory, splits, output, config=None, resume
         inventory_sha256=inventory_hash,
         allow_unverified=config.allow_unverified_features,
     )
+    robustness = {}
+    if config.robustness_weight is not None:
+        from lung_wsi_mil.robustness.cache import training_sidecars
+
+        if robustness_cache is None and prior:
+            robustness_cache = Path(next(iter(prior["source_paths"]["robustness"].values()))).parent
+        robustness = training_sidecars(robustness_cache, features, feature_info)
+        for path, _ in robustness.values():
+            _validate_output(output, path)
+    elif robustness_cache is not None:
+        raise ValueError("A robustness cache requires a Model X configuration.")
     code = code_identity()
     identity = {
         "config": config.to_dict(),
@@ -186,6 +199,10 @@ def train_experiment(*, features, inventory, splits, output, config=None, resume
             "optimizer": "Adam",
         },
     }
+    if robustness:
+        identity["robustness_sha256"] = {
+            condition: info["sha256"] for condition, (_, info) in robustness.items()
+        }
     run_fingerprint = fingerprint(identity)
     if prior is not None and prior.get("fingerprint") != run_fingerprint:
         raise ValueError("Resume refused: configuration, inputs, code, runtime or device differs.")
@@ -212,6 +229,10 @@ def train_experiment(*, features, inventory, splits, output, config=None, resume
         ),
         "hyperparameter_origin": "Explicit engineering defaults, not claimed exact paper hyperparameters.",
     }
+    if robustness:
+        manifest["source_paths"]["robustness"] = {
+            condition: str(path) for condition, (path, _) in robustness.items()
+        }
     output.mkdir(parents=True, exist_ok=True)
     with run_lock(output):
         if not prior:
@@ -219,6 +240,7 @@ def train_experiment(*, features, inventory, splits, output, config=None, resume
                 raise FileExistsError(
                     "An experiment appeared during preflight; its manifest will not be overwritten."
                 )
+        if not prior or robustness:
             atomic_json(output / "run.json", manifest)
         _snapshot_inputs(output, inventory, splits, manifest["input_hashes"])
         _verify_snapshots(output, manifest)
@@ -233,6 +255,8 @@ def train_experiment(*, features, inventory, splits, output, config=None, resume
                 summaries, predictions = [], []
                 for fold in range(1, 6):
                     _assert_feature_stable(features, feature_info)
+                    for path, info in robustness.values():
+                        _assert_feature_stable(path, info)
                     frames = partitions[seed]
                     directory = training / f"seed_{seed}" / f"fold_{fold}"
                     summaries.append(
@@ -279,6 +303,8 @@ def train_experiment(*, features, inventory, splits, output, config=None, resume
                 atomic_json(training / f"seed_{seed}" / "selection.json", selection)
                 seeds.append(selection)
             _assert_feature_stable(features, feature_info, hash_contents=True)
+            for path, info in robustness.values():
+                _assert_feature_stable(path, info, hash_contents=True)
             if code_identity()["file_sha256"] != code["file_sha256"]:
                 raise ValueError("Experiment code changed during training.")
             summary = {

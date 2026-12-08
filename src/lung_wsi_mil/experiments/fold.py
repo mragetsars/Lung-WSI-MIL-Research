@@ -85,16 +85,33 @@ def fit_fold(features, train_frame, val_frame, directory, config, context, *, se
         path.unlink()
     seed_everything(derived_seed(seed, fold))
     dataset = MILHDF5Dataset(features, original_only=not config.augmentation_enabled)
+    train_dataset, train_views = dataset, None if config.augmentation_enabled else (0,)
+    probability_penalty = None
+    if config.robustness_weight is not None:
+        from lung_wsi_mil.robustness.training import (
+            PairedTrainingDataset,
+            paired_probability_penalty,
+        )
+
+        train_dataset = PairedTrainingDataset(features, context["source_paths"]["robustness"])
+        train_views = None
+        if config.robustness_weight:
+
+            def probability_penalty(probabilities, slide_ids, augmented):
+                return config.robustness_weight * paired_probability_penalty(
+                    probabilities, slide_ids, augmented
+                )
+
     generators = {
         name: torch.Generator().manual_seed(derived_seed(seed, fold, stream))
         for stream, name in enumerate(("train", "validation"), 1)
     }
     train_loader = create_mil_dataloader(
-        create_dataset_subset(dataset, train_frame),
+        create_dataset_subset(train_dataset, train_frame),
         config.batch_size,
         shuffle=True,
         num_workers=config.num_workers,
-        view_indices=None if config.augmentation_enabled else (0,),
+        view_indices=train_views,
         generator=generators["train"],
         worker_init_fn=seed_worker,
     )
@@ -136,7 +153,9 @@ def fit_fold(features, train_frame, val_frame, directory, config, context, *, se
     for epoch in range(start_epoch, config.epochs + 1):
         if bad_epochs >= config.patience:
             break
-        train = train_one_epoch(model, train_loader, optimizer)
+        train = train_one_epoch(
+            model, train_loader, optimizer, probability_penalty=probability_penalty
+        )
         validation = evaluate_model(model, val_loader, threshold=config.threshold)
         candidate = {"auroc": validation["metrics"]["auroc"], "loss": validation["loss"]}
         if candidate["auroc"] is None:
