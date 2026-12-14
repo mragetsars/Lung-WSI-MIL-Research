@@ -5,9 +5,62 @@ the sensitivity of a frozen-encoder AMIL system to tissue image degradation whil
 preserving clean slide discrimination. It uses the same AMIL inference model,
 KimiaNet checkpoint, 1,024-feature patch vectors, patient groups and five
 outer splits with five inner folds as Model A. The 694-slide matched A/X
-comparison is pending access to the full feature and RGB patch artifacts. The
+comparison uses the original held-out splits. The
 [development pilot](../results/model-x-pilot.md) measures real encoder sensitivity
 on four TCGA-LUSC slides.
+
+## Four-view robustness study
+
+The original three-view study below remains reproducible. The follow-up uses the
+same patient partitions, frozen KimiaNet features and 12 aligned RGB corruption
+caches. It was designed after observing JPEG sensitivity on those test splits.
+Treat estimates as exploratory internal comparisons. Only noise is an entirely
+untrained corruption family in the follow-up.
+
+Use a completed original-only A run made with the training code at `8ace2d4`
+and the cache from the commands below. The parent run, feature provenance,
+patient splits, checkpoints and all sidecars are verified before fitting.
+Choose a fresh output directory outside this checkout.
+
+```bash
+python -m lung_wsi_mil.workflows.robust_ensemble \
+  --baseline /runs/model-a --cache /runs/model-x/corruption-cache \
+  --output /runs/four-view
+```
+
+Per split, each of five folds trains three AMIL heads from matched initializations
+and slide orders. A masked batch contains 16 variable-length slides. AdamW uses
+a learning rate of 0.0006 and the parent weight decay. Selection maximizes clean
+validation AUROC, breaking ties by BCE, with a 100-epoch cap and patience of 10
+in the reference run. No encoder updates or test-time fitting occur.
+
+- **Clean control** uses only original bags.
+- **Views control** assigns half the BCE weight to the original and the rest
+  equally to stain 2, local defocus 1 and JPEG 2.
+- **X2** adds twice the Jensen-Shannon divergence of the four Bernoulli predictions.
+  The consistency objective draws on [AugMix](https://openreview.net/forum?id=S1gmrxHFvB).
+  Patch attention may move when tissue becomes obscured.
+- **A5** averages probabilities from the five original A checkpoints in the
+  same split. All primary ensemble results average probabilities within a split.
+  The single-fold columns use only validation selection.
+
+Across five splits, the mean AUROCs on clean slides and across all 12 conditions
+were 0.9783 / 0.9492 for the original A, 0.9876 / 0.9634 for A5,
+0.9888 / 0.9636 for the clean control, 0.9886 / 0.9815 for the views control
+and 0.9911 / 0.9864 for X2. At JPEG quality 30, specificity at 0.5 increased
+from 0.0980 for A to 0.8511 for X2. The independent effect of consistency on
+clean AUROC remains uncertain. External acquisition sites were not evaluated.
+
+The output includes `protocol.json`, epoch histories, validation-selected
+`best.pt` state dictionaries, `checkpoints.csv`, per-condition predictions
+and metrics, and patch-aligned attention archives. Load each trusted checkpoint
+using `torch.load(path, weights_only=True, map_location="cpu")["model_state"]`
+with the parent AMIL dimensions. Each attention archive concatenates patch
+vectors in stored slide order, with boundaries given by `lengths`. The top-10
+overlap uses all available patches on shorter slides. No patient-level artifacts
+are distributed in this repository.
+
+## Original three-view protocol
 
 ## Research basis
 

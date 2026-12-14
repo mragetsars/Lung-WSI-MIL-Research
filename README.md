@@ -6,10 +6,6 @@
 
 ## Overview
 
-This branch implements the [Model X research protocol](docs/research/model-x.md).
-The [real-patch pilot](docs/results/model-x-pilot.md) reports encoder sensitivity,
-and the protocol gives the commands for the full matched Model A and X study.
-
 This repository contains **Lung WSI MIL Research**, a research codebase for classifying TCGA-LUSC whole-slide images as Tumor or Normal and comparing training and evaluation variants under a common protocol.
 
 The pipeline audits the cohort, extracts tissue patches, computes embeddings with **frozen KimiaNet**, and trains **attention-based multiple instance learning (AMIL)** on those embeddings. Patient-grouped splits keep all slides and derived views from each patient in one partition. The integrated branch starts from the original [Tumor-Detection](https://github.com/karmooPA/Tumor-Detection) implementation at `eea648b2bbf2a9cf5d1a270facd6f9db8252c0e9`.
@@ -19,8 +15,8 @@ The pipeline audits the cohort, extracts tissue patches, computes embeddings wit
 | Model | Git branch | Current scope |
 | --- | --- | --- |
 | A · Baseline | `Model-A-Baseline` | AMIL trained with original-view embeddings only. See `docs/research/amil-noaug-baseline.md` on this branch. |
-| X · Robustness-Enhanced | `Model-X-Robustness-Enhanced` | Paired stain/defocus training and patient-paired corruption evaluation. See [Model X](docs/research/model-x.md). |
-| Y · Uncertainty-Aware | `Model-Y-Uncertainty-Aware` | Starts from Model A for uncertainty experiments. |
+| X · Robustness-Enhanced | `Model-X-Robustness-Enhanced` | Four-view training, matched controls and patient-paired stress testing. See [Model X](docs/research/model-x.md). |
+| Y · Uncertainty-Aware | `Model-Y-Uncertainty-Aware` | MC Dropout, fold ensembles and validation-based referral. |
 | Z · Integrated | `Model-Z-Integrated` | Default branch with the existing three-view AMIL implementation. Integration of X and Y is planned. |
 
 ## Methodology
@@ -211,6 +207,14 @@ The smoke command creates synthetic inputs and exercises the stages. **Its metri
 
 See the [experiment protocol and server commands](docs/workflows/experiments.md) and the [reference configuration](configs/amil-reference.json).
 
+### Model X robustness study
+
+Follow the [Model X protocol](docs/research/model-x.md) to train the four-view
+ensemble and matched controls. In the repeated internal comparison, mean AUROC
+across 12 corrupted conditions was 0.9864 for X2, 0.9634 for the five-fold A
+ensemble and 0.9492 for the original A selection. The protocol also records
+the [earlier pilot](docs/results/model-x-pilot.md) and three-view study.
+
 ## Verification
 
 ```bash
@@ -280,7 +284,7 @@ Attention values visualize the model's relative patch weighting. They are not, b
 
 ## Limitations
 
-Full-cohort reproduction requires the external feature cache or the source slides and official KimiaNet weights. The raw slide data, weights, and generated run artifacts are stored outside Git. The existing results are based on patient-grouped held-out splits within TCGA-LUSC. Model A has synthetic software verification and still requires a matched real-cohort run. Model X has real development-patch encoder diagnostics and a reproducible A/X protocol. The full-cohort A/X comparison is pending external artifacts.
+Full-cohort reproduction requires the external feature cache or the source slides and official KimiaNet weights. The raw slide data, weights, and generated run artifacts are stored outside Git. The existing results are based on patient-grouped held-out splits within TCGA-LUSC. Prior results on these same splits informed the follow-up study. External-site validation remains open.
 
 This repository describes a computational research workflow for TCGA-LUSC slide-level classification. Its intended use is research.
 

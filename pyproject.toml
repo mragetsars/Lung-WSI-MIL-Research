@@ -34,7 +34,7 @@ lung-wsi-heatmap = "lung_wsi_mil.visualization.attention:main"
 lung-wsi-deliver-folds = "lung_wsi_mil.workflows.fold_delivery:main"
 
 [project.urls]
-Repository = "https://github.com/karmooPA/lung-wsi-mil"
+Repository = "https://github.com/mragetsars/Lung-WSI-MIL-Research"
 
 [tool.setuptools.packages.find]
 where = ["src"]
