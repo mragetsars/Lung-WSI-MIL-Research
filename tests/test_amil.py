@@ -239,7 +239,12 @@ class AMILContractTests(unittest.TestCase):
                     classifier.bias.fill_(logit)
                     probability, prediction, _ = self.model(x)
                     self.assertEqual(prediction.item(), expected)
-                    self.assertEqual(probability.item(), torch.sigmoid(torch.tensor(logit)).item())
+                    # Weighted float32 patch logits can round by one ULP.
+                    self.assertAlmostEqual(
+                        probability.item(),
+                        torch.sigmoid(torch.tensor(logit)).item(),
+                        delta=2 * torch.finfo(probability.dtype).eps,
+                    )
                     if logit == 0:
                         self.assertEqual(probability.item(), 0.5)
 

@@ -15,8 +15,8 @@ The pipeline audits the cohort, extracts tissue patches, computes embeddings wit
 | Model | Git branch | Current scope |
 | --- | --- | --- |
 | A · Baseline | `Model-A-Baseline` | AMIL trained with original-view embeddings only. See `docs/research/amil-noaug-baseline.md` on this branch. |
-| X · Robustness-Enhanced | `Model-X-Robustness-Enhanced` | Starts from Model A for robustness experiments. |
-| Y · Uncertainty-Aware | `Model-Y-Uncertainty-Aware` | Starts from Model A for uncertainty experiments. |
+| X · Robustness-Enhanced | `Model-X-Robustness-Enhanced` | Paired corruption training and stress testing. |
+| Y · Uncertainty-Aware | `Model-Y-Uncertainty-Aware` | MC Dropout, fold ensembles and validation-based referral. |
 | Z · Integrated | `Model-Z-Integrated` | Default branch with the existing three-view AMIL implementation. Integration of X and Y is planned. |
 
 ## Methodology
@@ -207,6 +207,66 @@ The smoke command creates synthetic inputs and exercises the stages. **Its metri
 
 See the [experiment protocol and server commands](docs/workflows/experiments.md) and the [reference configuration](configs/amil-reference.json).
 
+### Calibrated uncertainty ensemble
+
+Use the original-view configuration and patient-grouped splits. The example
+assumes the reference inventory and official feature cache. Choose fresh paths
+outside the checkout. The second command also accepts an existing matching
+five-fold MC Dropout training run from `567a5d0`.
+
+```bash
+lung-wsi-experiment train --config configs/amil-noaug.json \
+  --features /data/kimianet.h5 --dropout-rate 0.25 --mc-samples 30 \
+  --device cuda --output /runs/model-y
+python -m lung_wsi_mil.workflows.calibrated_ensemble \
+  --run-dir /runs/model-y --output /runs/calibrated-y
+```
+
+**Y2** reuses the 25 validation-selected AMIL checkpoints. Each development
+slide contributes one out-of-fold prediction. For each outer split, fit a
+positive-slope sigmoid on the log odds of these MC means, with an L2 penalty
+of 0.005 / 2 toward unit slope and zero bias. Fit entropy cutoffs to target
+70%, 80% and 90% coverage. Freeze all five policies before test inference.
+
+At test time, average 30 dropout draws per fold across five folds, then apply
+the fitted sigmoid. The deterministic control disables dropout in the same
+weights. The variance outputs separate average within-fold variance and
+variance of the fold means on the original probability scale. Patches have
+no localization labels. Their score maps are exploratory.
+
+The design draws on [MC Dropout](https://proceedings.mlr.press/v48/gal16.html),
+[deep ensembles](https://papers.nips.cc/paper_files/paper/2017/hash/9ef2ed4b7fd2c810847ffa5fa85bce38-Abstract.html),
+[sigmoid calibration](https://proceedings.mlr.press/v70/guo17a.html) and
+[uncertainty-based referral in digital pathology](https://pmc.ncbi.nlm.nih.gov/articles/PMC9630455/).
+Fold members share training patients. Early stopping uses their validation data,
+and single-fold validation scores may have a different distribution from ensemble
+scores. An independent calibration cohort would strengthen the study.
+
+Outputs include input hashes, calibration parameters, out-of-fold predictions,
+raw test draws, patch maps, risk-coverage curves, predictions and per-seed metrics.
+A test row represents one slide in one split. Never pool repeated rows as
+independent patients.
+
+### Internal comparison
+
+Mean results over five held-out splits on 694 TCGA-LUSC slides follow.
+Lower Brier score and area under the risk-coverage curve (AURC) are better.
+
+| Model | AUROC | Brier | AURC |
+| --- | ---: | ---: | ---: |
+| A, original selected fold | 0.9783 | 0.0473 | 0.0172 |
+| A, five folds | 0.9876 | 0.0401 | 0.0081 |
+| Y, original selected MC fold | 0.9819 | 0.0535 | 0.0140 |
+| Y, deterministic five folds | 0.9888 | 0.0382 | 0.0076 |
+| Y, MC five folds | 0.9892 | 0.0378 | 0.0070 |
+| Y2, calibrated MC five folds | 0.9892 | 0.0372 | 0.0073 |
+
+At the 80% validation target, Y2 accepted 538 of 699 test observations and
+made four errors among those accepted. Calibration improved mean Brier slightly
+and raised AURC slightly. Evidence for an improvement over the deterministic
+ensemble is limited. The splits were previously evaluated and require independent
+external replication.
+
 ## Verification
 
 ```bash
@@ -276,7 +336,7 @@ Attention values visualize the model's relative patch weighting. They are not, b
 
 ## Limitations
 
-Full-cohort reproduction requires the external feature cache or the source slides and official KimiaNet weights. The raw slide data, weights, and generated run artifacts are stored outside Git. The existing results are based on patient-grouped held-out splits within TCGA-LUSC. Model A has synthetic software verification and still requires a matched real-cohort run. Models X and Y begin at the baseline, and their research methods are pending.
+Full-cohort reproduction requires the external feature cache or the source slides and official KimiaNet weights. The raw slide data, weights, and generated run artifacts are stored outside Git. The existing results are based on patient-grouped held-out splits within TCGA-LUSC. Prior results on these same splits informed the follow-up study. External-site validation remains open.
 
 This repository describes a computational research workflow for TCGA-LUSC slide-level classification. Its intended use is research.
 
