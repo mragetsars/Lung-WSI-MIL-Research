@@ -99,7 +99,7 @@ def run_pilot(*, patch_root, selection, splits, weights, output, patches_per_sli
             axis.set_title(key.title())
             axis.axis("off")
     fig.suptitle(f"Development patch | {slide} | index {index}")
-    fig.savefig(output / "patch_examples.png", dpi=240)
+    fig.savefig(output / "patch_examples.png", dpi=240, transparent=True)
     plt.close(fig)
     fig, ax = plt.subplots(figsize=(6, 3.6), layout="constrained")
     for family in LEVELS:
@@ -110,8 +110,8 @@ def run_pilot(*, patch_root, selection, splits, weights, output, patches_per_sli
     )
     ax.set_xticks([1, 2, 3])
     ax.legend(frameon=False)
-    fig.savefig(output / "encoder_displacement.svg")
-    fig.savefig(output / "encoder_displacement.png", dpi=300)
+    fig.savefig(output / "encoder_displacement.svg", transparent=True)
+    fig.savefig(output / "encoder_displacement.png", dpi=300, transparent=True)
     plt.close(fig)
     atomic_json(
         output / "pilot.json",

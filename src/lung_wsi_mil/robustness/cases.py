@@ -50,5 +50,5 @@ def render_attention_case(path, coords, targeted, weights, record, scope, refere
             axis.axis("off")
     fig.colorbar(mapped, ax=axes, label="Attention / uniform attention", shrink=0.7)
     fig.suptitle(f"{scope}\n{record.slide_id} · seed {record.seed}")
-    fig.savefig(path, dpi=250)
+    fig.savefig(path, dpi=250, transparent=True)
     plt.close(fig)

@@ -171,8 +171,8 @@ def render_report(directory, metrics, contrasts, reference_name, candidate_name,
     fig.supxlabel("Corruption severity")
     fig.supylabel("Slide AUROC")
     fig.suptitle(scope)
-    fig.savefig(directory / "severity_curves.svg")
-    fig.savefig(directory / "severity_curves.png", dpi=300)
+    fig.savefig(directory / "severity_curves.svg", transparent=True)
+    fig.savefig(directory / "severity_curves.png", dpi=300, transparent=True)
     plt.close(fig)
 
     chosen = [row for row in contrasts if row["contrast"] == "candidate minus reference"][:3]
@@ -185,6 +185,6 @@ def render_report(directory, metrics, contrasts, reference_name, candidate_name,
     axis.set_yticks(range(len(chosen)), [row["endpoint"] for row in reversed(chosen)])
     axis.set_xlabel(f"AUROC difference ({candidate_name} minus {reference_name})")
     axis.set_title(scope)
-    fig.savefig(directory / "paired_auroc.svg")
-    fig.savefig(directory / "paired_auroc.png", dpi=300)
+    fig.savefig(directory / "paired_auroc.svg", transparent=True)
+    fig.savefig(directory / "paired_auroc.png", dpi=300, transparent=True)
     plt.close(fig)

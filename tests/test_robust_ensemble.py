@@ -46,3 +46,38 @@ def test_attention_statistics_keep_bag_boundaries():
     b = np.r_[1.0, np.zeros(10), 1.0]
     result = attention_stats(a, b, np.array([1, 11]))
     np.testing.assert_allclose(result, [[0, 1], [1, 0.9]])
+
+
+def test_scoring_uses_one_reference_and_mean_fold_probability(tmp_path):
+    import pandas as pd
+
+    from lung_wsi_mil.workflows.robust_ensemble import evaluate
+
+    torch.manual_seed(7)
+    frame = pd.DataFrame({"slide_id": ["i", "j"], "patient_id": ["p", "q"], "label": [0, 1]})
+    models = {k: [AMIL(input_dim=4).eval() for _ in range(n)] for k, n in (("a", 1), ("x", 5))}
+    bank = torch.randn(6, 4)
+    lengths = np.array([4, 2])
+    result = evaluate(models, bank, lengths, np.arange(2), {}, 2, "clean", frame, tmp_path)
+    assert set(result.columns) == {
+        "slide_id",
+        "patient_id",
+        "y_true",
+        "seed",
+        "condition",
+        "patches",
+        "a",
+        "a_ms",
+        "a_tv",
+        "a_top10",
+        "x",
+        "x_ms",
+        "x_tv",
+        "x_top10",
+    }
+    for key, heads in models.items():
+        expected = [
+            np.mean([model(bag)[0].item() for model in heads]) for bag in [bank[:4], bank[4:]]
+        ]
+        np.testing.assert_allclose(result[key], expected, atol=1e-6)
+        np.testing.assert_allclose(result[key + "_tv"], 0)

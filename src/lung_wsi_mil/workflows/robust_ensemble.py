@@ -1,4 +1,4 @@
-"""Train matched AMIL controls and a four-view robust ensemble on frozen splits."""
+"""Train four-view AMIL and compare with the validation-selected baseline."""
 
 import argparse
 from pathlib import Path
@@ -27,7 +27,7 @@ from lung_wsi_mil.robustness.conditions import CONDITIONS
 from lung_wsi_mil.robustness.evaluate import _model
 
 VIEWS = ("clean", "stain-2", "defocus-1", "jpeg-2")
-ARMS = {"clean_control": (1, 0.0), "views_control": (4, 0.0), "x2": (4, 2.0)}
+CONSISTENCY_WEIGHT = 2.0
 BATCH = 16
 LEARNING_RATE = 0.0006
 
@@ -84,23 +84,22 @@ def predict(model, bank, lengths, indices):
     return torch.cat(scores), torch.cat(weights)
 
 
-def fit(bank, lengths, train, val, labels, cfg, seed, fold, arm, directory, identity):
+def fit(bank, lengths, train, val, labels, cfg, seed, fold, directory, identity):
     seed_everything(derived_seed(seed, fold, 817))
     generator = np.random.default_rng(derived_seed(seed, fold, 818))
     model = AMIL(attention_dim=cfg.attention_dim).to(bank.device)
     optimizer = torch.optim.AdamW(
         model.parameters(), lr=LEARNING_RATE, weight_decay=cfg.weight_decay
     )
-    views, strength = ARMS[arm]
     history, best, best_key = [], None, None
     target = labels[val].cpu().numpy()
     for epoch in range(1, cfg.epochs + 1):
         model.train()
         total = torch.zeros((), device=bank.device)
         for idx, lookup, mask in batches(generator.permutation(train), lengths, bank.device):
-            features = bank[:views, lookup].transpose(0, 1)
+            features = bank[:, lookup].transpose(0, 1)
             logits, _ = masked_amil(model, features, mask[:, None, :])
-            loss = paired_loss(logits, labels[idx], strength)
+            loss = paired_loss(logits, labels[idx], CONSISTENCY_WEIGHT)
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
             optimizer.step()
@@ -120,7 +119,7 @@ def fit(bank, lengths, train, val, labels, cfg, seed, fold, arm, directory, iden
                 run_fingerprint=identity,
                 seed=seed,
                 fold=fold,
-                arm=arm,
+                arm="x",
                 epoch=epoch,
                 val_auc=auc,
                 val_loss=val_loss,
@@ -152,7 +151,7 @@ def attention_stats(weights, clean_weights, lengths):
 
 
 @torch.inference_mode()
-def evaluate(models, selected, bank, lengths, indices, clean, seed, condition, frame, output):
+def evaluate(models, bank, lengths, indices, clean, seed, condition, frame, output):
     result = frame[["slide_id", "patient_id", "label"]].rename(columns={"label": "y_true"}).copy()
     result["seed"], result["condition"], result["patches"] = seed, condition, lengths[indices]
     for arm, members in models.items():
@@ -164,19 +163,16 @@ def evaluate(models, selected, bank, lengths, indices, clean, seed, condition, f
         weights = torch.stack(attention).mean(0).cpu().numpy()
         result[arm] = scores.mean(0)
         result[arm + "_ms"] = (perf_counter() - start) * 1000 / len(indices)
-        if arm in selected:
-            result[arm + "_single"] = scores[selected[arm] - 1]
         if condition == "clean":
             clean[arm] = weights
         stats = attention_stats(weights, clean[arm], lengths[indices])
         result[arm + "_tv"], result[arm + "_top10"] = stats.T
-        if arm in ("a5", "x2"):
-            np.savez_compressed(
-                output / f"{arm}-{condition}.npz",
-                attention=weights,
-                slide_id=frame.slide_id.to_numpy(dtype=str),
-                lengths=lengths[indices],
-            )
+        np.savez_compressed(
+            output / f"{arm}-{condition}.npz",
+            attention=weights,
+            slide_id=frame.slide_id.to_numpy(dtype=str),
+            lengths=lengths[indices],
+        )
     return result
 
 
@@ -204,7 +200,7 @@ def run(baseline, cache, output):
         baseline=manifest["fingerprint"],
         sidecars=audit,
         views=VIEWS,
-        arms=ARMS,
+        consistency_weight=CONSISTENCY_WEIGHT,
         learning_rate=LEARNING_RATE,
         batch=BATCH,
         threshold=0.5,
@@ -227,7 +223,7 @@ def run(baseline, cache, output):
     for seed in cfg.seeds:
         frames = parts[seed]
         labels = torch.full((len(ids),), torch.nan, device=cfg.device)
-        models = {arm: [] for arm in ARMS}
+        models = []
         for fold in range(1, cfg.folds + 1):
             train, val = frames[f"fold_{fold}_train"], frames[f"fold_{fold}_val"]
             for subset in (train, val):
@@ -236,23 +232,21 @@ def run(baseline, cache, output):
                 )
             if labels[positions(frames["test"])].isfinite().any():
                 raise ValueError("Test slide entered development")
-            for arm in ARMS:
-                directory = output / arm / f"seed_{seed}" / f"fold_{fold}"
-                model, record = fit(
-                    bank,
-                    lengths,
-                    positions(train),
-                    positions(val),
-                    labels,
-                    cfg,
-                    seed,
-                    fold,
-                    arm,
-                    directory,
-                    identity,
-                )
-                metadata.append(record)
-                models[arm].append(model)
+            directory = output / "x" / f"seed_{seed}" / f"fold_{fold}"
+            model, record = fit(
+                bank,
+                lengths,
+                positions(train),
+                positions(val),
+                labels,
+                cfg,
+                seed,
+                fold,
+                directory,
+                identity,
+            )
+            metadata.append(record)
+            models.append(model)
             print(
                 f"seed {seed} fold {fold} finished in {perf_counter() - started:.1f}s", flush=True
             )
@@ -261,18 +255,12 @@ def run(baseline, cache, output):
     del bank
     rows = []
     for seed in cfg.seeds:
-        models = fitted[seed]
         ref = next(r for r in summary["seeds"] if r["seed"] == seed)
-        models["a5"] = [
-            _model(root, cfg, manifest, seed, r["fold"], r["checkpoint_sha256"])
-            for r in sorted(ref["folds"], key=lambda z: z["fold"])
-        ]
-        selected = {"a5": ref["selected_fold"]}
-        for arm in ARMS:
-            records = [r for r in metadata if r["arm"] == arm and r["seed"] == seed]
-            selected[arm] = min(records, key=lambda r: (-r["val_auc"], r["val_loss"], r["fold"]))[
-                "fold"
-            ]
+        chosen = next(r for r in ref["folds"] if r["fold"] == ref["selected_fold"])
+        baseline_model = _model(
+            root, cfg, manifest, seed, chosen["fold"], chosen["checkpoint_sha256"]
+        )
+        models = {"a": [baseline_model], "x": fitted[seed]}
         frame = parts[seed]["test"]
         indices = positions(frame)
         clean = {}
@@ -287,7 +275,6 @@ def run(baseline, cache, output):
             rows.append(
                 evaluate(
                     models,
-                    selected,
                     bag,
                     lengths,
                     indices,
@@ -303,20 +290,19 @@ def run(baseline, cache, output):
     predictions.to_csv(output / "predictions.csv", index=False, float_format="%.12g")
     results = []
     for (seed, condition), group in predictions.groupby(["seed", "condition"]):
-        for arm in [*ARMS, "a5"]:
-            for name in (arm, arm + "_single"):
-                p = group[name].to_numpy()
-                y = group.y_true.to_numpy()
-                results.append(
-                    dict(
-                        seed=int(seed),
-                        condition=condition,
-                        arm=name,
-                        auroc=roc_auc_score(y, p),
-                        accuracy=((p >= 0.5) == y).mean(),
-                        brier=np.mean((p - y) ** 2),
-                    )
+        for name in ("a", "x"):
+            p = group[name].to_numpy()
+            y = group.y_true.to_numpy()
+            results.append(
+                dict(
+                    seed=int(seed),
+                    condition=condition,
+                    arm=name,
+                    auroc=roc_auc_score(y, p),
+                    accuracy=((p >= 0.5) == y).mean(),
+                    brier=np.mean((p - y) ** 2),
                 )
+            )
     atomic_csv(output / "metrics.csv", results)
     seal_stage(
         output,

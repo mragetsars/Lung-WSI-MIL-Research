@@ -1,4 +1,4 @@
-"""Run four-view AMIL training, matched controls and paired corruption tests."""
+"""Run four-view AMIL training and paired corruption tests against Model A."""
 
 import argparse
 from dataclasses import replace
