@@ -89,4 +89,4 @@ Keep `pipeline/*` refs at their documented milestones. For new work, branch from
 the current `main`, give each change its actual contributor identity, and
 integrate after verification. Prefer a fast-forward for a linear series and
 preserve genuine merge ancestry when branches have diverged. See
-[Contributing](../../CONTRIBUTING.md) for branch and commit conventions.
+[Contributing](../../.github/CONTRIBUTING.md) for branch and commit conventions.

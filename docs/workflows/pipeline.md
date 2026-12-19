@@ -1,126 +1,42 @@
-# Run the TCGA-LUSC pipeline
+# Run Model Y
 
-The pipeline command connects the existing stages for a full cohort run. It uses
-the checked-in [694-slide inventory](../../metadata/dataset_inventory.csv),
-[patient splits](../../splits/) and [AMIL reference configuration](../../configs/amil-reference.json).
-Choose the starting point that matches the data you already have. Read the
-[experiment protocol](experiments.md) before interpreting its test results.
+## Environment
 
-## External data layout
+Use a Python 3.12 environment and the [pinned packages](../../requirements/) in an editable checkout. The [setup guide](../../README.md#setup--usage) covers CPU installation. For CUDA or Windows, follow the [environment notes](amil-validation.md#environment). Install the matching torch and torchvision wheels before installing `.[dev]`.
 
-Keep the checkout and its Python environment separate from `Data/`. Install the
-project with `pip install -e ".[dev]"` after installing the appropriate PyTorch
-and torchvision pair, as described in the [environment guide](amil-validation.md).
-For modes that extract features, obtain `KimiaNetPyTorchWeights.pth` under the
-[upstream terms](amil-validation.md#genuine-kimianet-weights).
+## Prepare inputs
 
-```text
-Data/
-├── input/
-│   ├── wsi/                      # Raw GDC slide folders and files
-│   └── weights/
-│       └── KimiaNetPyTorchWeights.pth
-├── derived/
-│   ├── patches/                  # Per-slide preprocessing and patch-view HDF5
-│   ├── features/
-│   │   └── kimianet.h5           # Provenance-checked KimiaNet cache
-│   └── runs/<run-name>/          # New patches and features for a named run
-└── output/
-    └── <run-name>/               # Run status, training, test and artifacts
+Keep source images, feature caches, pretrained weights and outputs in authorized storage outside the checkout. The example uses Bash paths. Substitute local paths consistently.
+
+1. Match the slide identities in the [inventory](../../metadata/dataset_inventory.csv). If starting from raw slides, follow the [full dataset workflow](full-dataset.md) to create `/data/patches/slides/<slide_id>/augmentation/patch_views.h5`.
+2. Obtain [official KimiaNet weights](amil-validation.md#genuine-kimianet-weights). Use an existing verified HDF5 or run the extraction command below once. Omitting `--selection` requests the full inventory.
+3. Validate the features and [patient partitions](../../splits/) against [the training configuration](../../configs/model-y.json).
+
+```bash
+lung-wsi-extract --patch-root /data/patches --inventory metadata/dataset_inventory.csv \
+  --weights /data/weights/KimiaNetPyTorchWeights.pth --output /data/full-kimianet.h5 \
+  --batch-size 8 --device cuda
+lung-wsi-experiment validate --features /data/full-kimianet.h5 \
+  --inventory metadata/dataset_inventory.csv --splits splits --config configs/model-y.json
 ```
 
-Download the matching GDC cohort and obtain the upstream weights separately
-before running the `raw` mode. Preserve the GDC directory structure. Do not copy
-the WSIs, weights, HDF5s, checkpoints or generated output into Git. The reference
-inventory and splits remain in the checkout. Patient IDs are the grouping unit
-even when one patient contributes slides of both labels.
+## Train and test
 
-## Choose the starting point
+Choose an unused output path. The command trains the dropout heads, freezes the calibration map and policies for each split, and evaluates Y. The published paired analysis uses the matching A observations separately.
 
-| Mode | Input required | Work performed |
-| --- | --- | --- |
-| `raw` | `input/wsi/` and official KimiaNet weights | Preprocess raw slides, save the three aligned patch views, extract KimiaNet features, then train and test AMIL. |
-| `patches` | `derived/patches/` and official KimiaNet weights | Check the existing patch artifacts, extract features, then train and test. |
-| `features` | `derived/features/kimianet.h5` | Validate the existing cache, then train and test. Preprocessing artifacts are needed for spatial overlays. |
-
-Run one of the following commands from the installed environment. Use an unused
-`--run-name`; it names the directory under `Data/output/`.
-
-```powershell
-# Windows: process raw WSI, then extract, train and test
-lung-wsi-pipeline --data-root 'D:\Meraj Rastegar\Data' --run-name 'amil-from-raw' --start-at raw --generate-splits --device cuda
-
-# Windows: reuse verified patch views, then extract, train and test
-lung-wsi-pipeline --data-root 'D:\Meraj Rastegar\Data' --run-name 'amil-from-patches' --start-at patches --device cuda
-
-# Windows: reuse the full feature cache, then train and test
-lung-wsi-pipeline --data-root 'D:\Meraj Rastegar\Data' --run-name 'amil-from-features' --start-at features --device cuda
+```bash
+lung-wsi-model-y --features /data/full-kimianet.h5 \
+  --device cuda --output /runs/model-y
 ```
 
-On Linux/WSL, use the same flags with a local path such as `/data/lung-wsi/Data`.
-Use `--device cpu` in a CPU environment.
+With a compatible sealed training directory from this checkout, supply `--training` in place of `--features` and omit `--device`. The stored training metadata fixes the device.
 
-Omitting the start mode begins at raw WSI. The raw and patches modes write new
-derived data under `derived/runs/<run-name>/` and the features mode reads the
-accepted cache in `derived/features/`. The pipeline uses the checked-in patient
-partitions by default. Add `--generate-splits` to create fresh grouped Train/CV
-and test partitions and five inner folds per seed in `output/<run-name>/splits/`.
-Use `--inventory`, `--splits` and `--config` to supply another compatible cohort and
-protocol. Split generation uses the reference seeds.
-
-Add `--check-only` to verify the selected inputs without creating a run. The raw
-check matches slide coverage to the inventory and verifies the official weights;
-raw MD5 checks run during processing. The patches check confirms artifact
-presence and the official weights, and extraction validates patch content. The
-features check verifies the full cache and the test slide geometry for requested
-overlays. Repeat the original command with `--resume` to continue a named run
-using the recorded inputs and configuration.
-
-A cache from the 14-slide pilot cannot stand in for the 694-slide cache. The
-preflight checks slide IDs, patient IDs, labels, feature shapes, finite values,
-provenance and the saved splits. A rejected input does not silently shrink the
-cohort or substitute synthetic features. A new run needs a separate output
-directory; preserve completed runs and their recorded paths and checksums.
+```bash
+lung-wsi-model-y --training /runs/model-y-training --output /runs/scored-y
+```
 
 ## Read the outputs
 
-The wrapper writes `workspace.json` and `workspace-status.json` in the run folder.
-The experiment outputs below are inside `output/<run-name>/experiment/`.
+The sibling folder `model-y-training/` holds dropout training. Each `seed_*/` in the final output contains `validation.csv`, `policy.json`, `passes.npz`, `risk_y.json` and patch diagnostics. The run root contains `protocol.json`, `predictions.csv`, `metrics.csv` and `complete.json`. Column `y` is the calibrated tumor probability.
 
-| Output | What it contains |
-| --- | --- |
-| `run.json`, `status.json` | Experiment identity, frozen configuration, input and code hashes, and progress. |
-| `inputs/` | Frozen inventory and partition CSVs used by this run. |
-| `training/seed_*/fold_*/` | Best and resumable epoch checkpoints, histories, and validation predictions and metrics. |
-| `training/seed_*/selection.json` | The fold and epoch selected before evaluating its held-out patients. |
-| `test/seed_*/` | Original-view predictions, metrics, patient-bootstrap confidence intervals, curves, and patch-level attention. The workspace command renders every held-out slide by default. |
-| `test/summary.json`, `test/report.md` | The five primary test results and their descriptive aggregate. |
-
-The pipeline trains 25 models: five outer patient splits, with five validation
-folds inside each outer training partition. Training uses Original, Aug1 and
-Aug2 as separate bags. It selects one checkpoint per seed on validation AUROC,
-then validation loss, then fold number. Validation and the five primary test
-evaluations use only Original views. The test threshold is fixed at 0.5; test
-metrics do not select a fold, checkpoint or threshold. The outer test sets
-overlap, so pooling their slides would not produce an independent test cohort.
-
-For the frozen cohort the five seed holdouts contain 141, 139, 138, 141 and 140
-slides. The workspace command defaults to `--heatmap-limit 0`, which renders all
-699 seed/slide appearances. Use `--heatmap-limit 6` to render a fixed subset per
-seed, or `--no-heatmaps` to keep the patch-level attention export alone.
-
-The [November 3 result](../results/full-cohort-run-2026-11-03.md) records a real
-CUDA run and its five primary tests. The [November 4 supplement](../results/all-fold-tests-2026-11-04.md)
-tested all 25 frozen checkpoints on their respective seed holdouts without
-retraining or changing the primary results. That historical supplement is not
-part of the default pipeline. Source-aligned attention shows relative patch
-weights within a slide; it does not identify tumor boundaries.
-
-The dated reports retain their original execution paths. Previous results now
-live under `archive/historical-output-20261107/`, including the primary run,
-all-fold supplement and all 141 original seed-2 heatmaps. Use the canonical
-`derived/features/kimianet.h5` and `derived/patches/` paths when accessing
-archived inputs.
-
-For an output tree organized by individual seed and fold, use the
-[all-fold delivery workflow](all-fold-delivery.md).
+The [final report](../results/README.md) links the aggregate tables. For source-bound replay, use the [recorded execution](../research/protocol.md#recorded-execution) and matching environment. Reusing an incompatible training folder will fail the fingerprint checks.

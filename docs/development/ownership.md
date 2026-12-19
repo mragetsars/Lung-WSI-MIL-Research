@@ -40,8 +40,7 @@ retaining karmooPA's original training commit as a parent ancestor.
 Canonical emails are taken from existing commits. Names and emails are rewritten
 on the actual objects, not only hidden by `.mailmap`. Conventional subjects are
 specific to each original change. The [commit map](commit-map.csv) records every
-old/new object ID and original/new subject. Historical reports intentionally keep
-the IDs of the code that actually generated their evidence.
+old/new object ID and original/new subject. Run metadata identifies the commits used for training and evaluation.
 
 ## Roadmap extension — 2026-11-01
 

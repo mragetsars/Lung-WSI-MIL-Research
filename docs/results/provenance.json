@@ -1,0 +1,151 @@
+{
+  "model": "Y",
+  "features": {
+    "sha256": "5f05e126ec60a06114e576b27dfcba7be209061f211b9c6c52a6851b729913e5",
+    "size_bytes": 415019574,
+    "slides": 694,
+    "patients": 373,
+    "patches": 35366,
+    "official_provenance_verified": true,
+    "input_scope": "provenance-verified features",
+    "raw_image_sources_reverified": false
+  },
+  "server_runtime": {
+    "python": "3.12.14",
+    "system": "Windows",
+    "machine": "AMD64",
+    "device": "cuda:0",
+    "device_name": "NVIDIA GeForce RTX 4070 Ti SUPER",
+    "versions": {
+      "torch": "2.14.0+cu130",
+      "torchvision": "0.29.0+cu130",
+      "numpy": "2.3.5",
+      "pandas": "2.3.3",
+      "scikit-learn": "1.8.0",
+      "h5py": "3.16.0",
+      "matplotlib": "3.10.8"
+    },
+    "num_threads": 2,
+    "deterministic_algorithms": true,
+    "float32_matmul_precision": "highest",
+    "tf32": false,
+    "cublas_workspace_config": ":4096:8",
+    "cuda_runtime": "13.0",
+    "cuda_device_count": 1,
+    "cudnn_version": 92400
+  },
+  "split_hash": "2f5c2969c111b1abe3c64d3928a133391a6e05ba17379716889e7d5603506f1f",
+  "inventory_sha256": "33ef5ffa9710752ee94944511355c4a0bafa573788e2f48c045b978e32463916",
+  "fits": 25,
+  "epochs": 680,
+  "test_observations": 699,
+  "timings": [
+    {
+      "stage": "y-validate",
+      "start_utc": "2026-12-13T19:04:09.1105479Z",
+      "end_utc": "2026-12-13T19:04:17.2052640Z",
+      "seconds": "8.094717"
+    },
+    {
+      "stage": "y-train",
+      "start_utc": "2026-12-13T19:04:17.2102415Z",
+      "end_utc": "2026-12-13T19:32:15.9034998Z",
+      "seconds": "1678.693258"
+    }
+  ],
+  "training": {
+    "execution_commit": "567a5d09d4ee635dfdeb55914c424a1bcae37654",
+    "fingerprint": "228805947b98e3899e2a5517b30694797291e6b2234118f4657b690cac5425d9",
+    "config": {
+      "seeds": [
+        2,
+        3,
+        5,
+        7,
+        11
+      ],
+      "folds": 5,
+      "epochs": 100,
+      "patience": 10,
+      "min_delta": 0.0001,
+      "learning_rate": 0.0001,
+      "weight_decay": 1e-05,
+      "batch_size": 2,
+      "num_workers": 0,
+      "num_threads": 2,
+      "attention_dim": 128,
+      "dropout_rate": 0.25,
+      "mc_samples": 30,
+      "threshold": 0.5,
+      "device": "cuda",
+      "bootstrap_resamples": 1000,
+      "heatmap_limit": 6,
+      "heatmap_max_size": 1024,
+      "allow_unverified_features": false,
+      "augmentation_enabled": false
+    },
+    "config_hash": "5483a42a422502f7e82b9f38a5776841b372ff9285d81d6736b2bb5150204595",
+    "inventory_sha256": "33ef5ffa9710752ee94944511355c4a0bafa573788e2f48c045b978e32463916",
+    "split_hash": "2f5c2969c111b1abe3c64d3928a133391a6e05ba17379716889e7d5603506f1f",
+    "run_sha256": "a413e1648617e9000ce952c893a91a509c2478222f42477b64a982adba3419ad",
+    "training": {
+      "files_verified": 161,
+      "manifest_sha256": "f1fc8c92c9d74400820c7ebf79f372c4db815571d134631495ceb5ef5a16bdc1"
+    }
+  },
+  "reference": {
+    "execution_commit": "8ace2d44b382734219f89e4c31479834d5667a67",
+    "fingerprint": "dd727b23213a91a51b2ae50528a1be1c5a13195eab6012a9dfbb6076c3e5c059",
+    "test": {
+      "files_verified": 1679,
+      "manifest_sha256": "59141f27b3e1252bbd15a32d3c6ba809986d888bf62ed6a902ba1deb345f96b1"
+    }
+  },
+  "evaluation": {
+    "protocol": {
+      "source": "af6b84f79fa3c2d0e03128c1528063d2fb493f3afd5e167bd5c2e016f45a5f85",
+      "parent": "228805947b98e3899e2a5517b30694797291e6b2234118f4657b690cac5425d9",
+      "seeds": [
+        2,
+        3,
+        5,
+        7,
+        11
+      ],
+      "folds": 5,
+      "dropout": 0.25,
+      "passes": 30,
+      "threshold": 0.5,
+      "ridge": 0.005,
+      "targets": [
+        0.7,
+        0.8,
+        0.9
+      ],
+      "fit": "one validation prediction per development slide"
+    },
+    "run_fingerprint": "ed93899c6fd3074601538a93d0a1d46635cbc6a7c5354a30636f2a6d005e0694",
+    "manifest_sha256": "1e071788dcb73142735bd8ea3cf5416939e21bf0abf44308adbb42f7491d81be",
+    "execution_commit": "390edd094a30e0e0ad0fef799ebd569ff3a897fa",
+    "archived_job_seconds": 20.134894700022414,
+    "observations": 699
+  },
+  "bootstrap": {
+    "unit": "patient",
+    "draws": 10000,
+    "seed": 54421,
+    "confidence": 0.95
+  },
+  "note": "Fingerprints identify the unmodified private job files. SHA256SUMS covers the published tables, plots and metadata.",
+  "prediction_file_sha256": {
+    "a": "2558770cabe051c3cd4cc27e524c11efe52cec8fb2be7cf5f438f80a6f23d7aa",
+    "y": "3515dc0d9b4b5471b2aa8f614423370a989427d60c49893dbf171c9464ae7228"
+  },
+  "baseline_validation_sha256": {
+    "2": "2af78230191be17d8a6cc4e3c452e2e20220e907404a41a13e5e574331ab4817",
+    "3": "e9b9c3533db9ea7c8cd0daca31fb31e3001cd85d0fe8c2dc154ff3f79452a4cb",
+    "5": "7672aed72fe1ff433fe49762599081a8e7494f86140ceec35e6be0d7e567ef91",
+    "7": "50ea679dcced6a05c8403916885d5342f7bad108a38d0da7c2e2bececed72eb1",
+    "11": "688d5def66ae03f5ca757897a57a48678c7f0d8db83b6fe949bac3f4e2ca2008"
+  }
+}

@@ -4,7 +4,7 @@
 
 Use Python 3.12 and `python -m pip install -e ".[dev]"` after installing the
 appropriate torch/torchvision pair. Run the commands in the
-[verification section](README.md#verification) and `python -m build` before
+[verification section](../README.md#verification) and `python -m build` before
 submitting changes. Ruff config and pytest discovery live in `pyproject.toml`.
 
 ## Identity and ownership
@@ -18,7 +18,7 @@ python scripts/configure_git.py karmooPA
 ```
 
 This changes only repository-local settings, enables the checked-in commit
-hook and selects the [commit template](.gitmessage.txt). Author **and** committer
+hook and selects the [commit template](../.gitmessage.txt). Author **and** committer
 must use the same canonical pair for each commit.
 
 | Name | Email |
@@ -29,7 +29,7 @@ must use the same canonical pair for each commit.
 Keep commits scoped to one contributor's responsibility. Cross-module callers
 may move with an API migration; retain original ancestry and avoid attributing
 another person's implementation to the integrator. See the
-[ownership audit](docs/development/ownership.md). A name/email setting records
+[ownership audit](../docs/development/ownership.md). A name/email setting records
 attribution; it does not create a cryptographic signature or establish authorship.
 
 ## Branches and commits
@@ -38,7 +38,7 @@ attribution; it does not create a cryptographic signature or establish authorshi
 three-view AMIL reference. Use `Model-A-Baseline` for the Original-only
 comparison and the X and Y branches for the respective robustness and
 uncertainty experiments. Base short-lived branches on the model they affect.
-The [pipeline history](docs/development/pipeline-history.md) records the source
+The [pipeline history](../docs/development/pipeline-history.md) records the source
 repository's original branch and tag names.
 
 Use the commit template for a specific Conventional Commit subject. In the
@@ -64,7 +64,21 @@ entry points and provenance code inputs when moving code. Add tests for changed
 behavior and keep the public HDF5/Dataset/collate/AMIL contracts explicit.
 
 Keep raw WSIs, model weights, caches, virtual environments and individual
-predictions outside version control. Curated aggregate research tables, training
-curves and provenance belong in dated reports under `docs/results/`. Do not normalize or edit frozen `metadata/source/`
-bytes. Preserve dated reports and reference splits; new results need a new run
-identity. Never turn a missing-data skip into a real-data PASS.
+predictions outside version control. Preserve the frozen `metadata/source/` files
+and patient partitions. Publish one final experiment in `docs/results/`. Keep
+the scope of Model A to its own scores. Compare Model X or Model Y only to A
+in the corresponding branch, with a matching reference export.
+
+When replacing an experiment, verify the run fingerprints and rebuild the
+tables, [report](../docs/results/README.md), [figure](../scripts/build_readme_figures.py)
+and checksums together. Keep the same section order, column meanings and
+metric units in all three branches. From the checkout root, run the following
+after reviewing every change to the evidence.
+
+```bash
+python scripts/build_readme_figures.py
+(cd docs/results && sha256sum *.csv *.svg provenance.json > SHA256SUMS)
+python -m pytest -q tests/test_published_results.py
+```
+
+Describe any device or real-data checks that were skipped.
