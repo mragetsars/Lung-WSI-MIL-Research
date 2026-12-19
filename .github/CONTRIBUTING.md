@@ -63,8 +63,10 @@ and compatibility launchers belong under `scripts/`. Update callers, doc links,
 entry points and provenance code inputs when moving code. Add tests for changed
 behavior and keep the public HDF5/Dataset/collate/AMIL contracts explicit.
 
-Keep raw WSIs, model weights, caches, virtual environments and individual
-predictions outside version control. Preserve the frozen `metadata/source/` files
+Keep raw WSIs, model weights, caches, virtual environments and full prediction
+exports outside version control. The [two open-access examples](../docs/examples/README.md)
+use released tissue images with source links. Keep slide labels, barcodes and
+patient identifiers out of the illustrations. Preserve the frozen `metadata/source/` files
 and patient partitions. Publish one final experiment in `docs/results/`. Keep
 the scope of Model A to its own scores. Compare Model X or Model Y only to A
 in the corresponding branch, with a matching reference export.

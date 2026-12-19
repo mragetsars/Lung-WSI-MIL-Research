@@ -16,4 +16,4 @@ The [entry point](../src/lung_wsi_mil/workflows/model_y.py) loads [the training 
 
 The sibling folder `model-y-training/` holds dropout training. Each `seed_*/` in the final output contains `validation.csv`, `policy.json`, `passes.npz`, `risk_y.json` and patch diagnostics. The run root contains `protocol.json`, `predictions.csv`, `metrics.csv` and `complete.json`. Column `y` is the calibrated tumor probability.
 
-The [protocol](research/protocol.md) specifies how validation determines the test procedure. The [results](results/README.md) publish only aggregates and file identities. Source, data, configuration and runtime fingerprints protect training reuse. The [workspace guide](development/workspace.md) describes the storage layout.
+The [protocol](research/protocol.md) specifies how validation determines the test procedure. The [results](results/README.md) summarize the full evaluation. [Two open-access examples](examples/README.md) illustrate slide-level decisions and attention. Source, data, configuration and runtime fingerprints protect training reuse. The [workspace guide](development/workspace.md) describes the storage layout.
