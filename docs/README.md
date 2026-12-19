@@ -26,6 +26,10 @@
 
 ## Recorded results
 
+- [December 2026 · Model X study and evidence tables](results/2026-12-15/README.md)
+- [Model X execution guide](research/model-x.md)
+- [Cross-model comparison](https://github.com/mragetsars/Lung-WSI-MIL-Research/tree/Model-A-Baseline/docs/results/2026-12-15)
+
 - [2026-11-04 supplementary tests of all 25 frozen checkpoints](results/all-fold-tests-2026-11-04.md)
 - [2026-11-03 full-cohort AMIL training and primary held-out results](results/full-cohort-run-2026-11-03.md)
 - [2026-11-01 roadmap software validation (synthetic only)](results/roadmap-software-validation-2026-11-01.md)
