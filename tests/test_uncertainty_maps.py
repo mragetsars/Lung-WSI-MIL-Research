@@ -38,9 +38,7 @@ def test_uncertainty_export_and_read_roundtrip(tmp_path):
         {"model_id": "AMIL-MC-Dropout"},
     )
 
-    slide, coords, loaded_mean, loaded_variance, samples = (
-        read_patch_uncertainty(path)
-    )
+    slide, coords, loaded_mean, loaded_variance, samples = read_patch_uncertainty(path)
 
     assert slide == "slide-001"
     np.testing.assert_array_equal(coords, coordinates)
@@ -105,7 +103,6 @@ def test_uncertainty_detects_modified_export(tmp_path):
         read_patch_uncertainty(path)
 
 
-
 def test_rasterize_uncertainty_averages_overlaps_and_preserves_unknown_pixels():
     coordinates = np.asarray(
         [[0, 0], [2, 0]],
@@ -155,12 +152,7 @@ def test_uncertainty_render_uses_source_geometry_and_rejects_misalignment(
 
     slide = "slide-000-0"
 
-    preprocessing = (
-        source["patch_root"]
-        / "slides"
-        / slide
-        / "preprocessing"
-    )
+    preprocessing = source["patch_root"] / "slides" / slide / "preprocessing"
 
     coordinates = np.load(
         preprocessing / "coordinates.npy",
@@ -242,5 +234,11 @@ def test_uncertainty_render_uses_source_geometry_and_rejects_misalignment(
 
 def test_uncertainty_rejects_impossible_variance_given_mean(tmp_path):
     with pytest.raises(ValueError, match="mean-dependent"):
-        export_patch_uncertainty(tmp_path, {**make_record(), "patch_count": 1},
-                                 np.array([[0, 0]], dtype=np.int64), [0.9], [0.15], {})
+        export_patch_uncertainty(
+            tmp_path,
+            {**make_record(), "patch_count": 1},
+            np.array([[0, 0]], dtype=np.int64),
+            [0.9],
+            [0.15],
+            {},
+        )

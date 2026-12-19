@@ -192,13 +192,9 @@ def plot_reliability_diagram(report, stem, *, title):
     for axis, spec in zip(axes, specifications, strict=True):
         bins, ece, heading, xlabel, ylabel = spec
 
-        observed = [
-            row for row in bins if row["count"] > 0
-        ]
+        observed = [row for row in bins if row["count"] > 0]
 
-        largest_bin = max(
-            row["count"] for row in observed
-        )
+        largest_bin = max(row["count"] for row in observed)
 
         axis.plot(
             [0, 1],
@@ -212,10 +208,7 @@ def plot_reliability_diagram(report, stem, *, title):
         axis.scatter(
             [row["mean_score"] for row in observed],
             [row["observed_rate"] for row in observed],
-            s=[
-                25 + 100 * row["count"] / largest_bin
-                for row in observed
-            ],
+            s=[25 + 100 * row["count"] / largest_bin for row in observed],
             color=CHART_COLORS[0],
             label=f"ECE = {ece:.4f}",
             zorder=3,
@@ -253,13 +246,9 @@ def plot_risk_coverage(report, stem, *, title):
 
     points = report["points"]
 
-    coverage = [0.0] + [
-        row["coverage"] for row in points
-    ]
+    coverage = [0.0] + [row["coverage"] for row in points]
 
-    risk = [points[0]["risk"]] + [
-        row["risk"] for row in points
-    ]
+    risk = [points[0]["risk"]] + [row["risk"] for row in points]
 
     axis.step(
         coverage,
@@ -298,13 +287,33 @@ def plot_uncertainty_distribution(report, stem, *, title):
     for axis, name in zip(axes, report["groups"], strict=True):
         upper = np.log(2) if name == "entropy" else 0.25
         edges = np.linspace(0, upper + 1e-8, 11)
-        for ok, label, color in ((True, "Correct", CHART_COLORS[0]), (False, "Incorrect", CHART_COLORS[2])):
-            values = [row["uncertainty"] for row in report["rows"] if row["measure"] == name and row["correct"] == ok]
+        for ok, label, color in (
+            (True, "Correct", CHART_COLORS[0]),
+            (False, "Incorrect", CHART_COLORS[2]),
+        ):
+            values = [
+                row["uncertainty"]
+                for row in report["rows"]
+                if row["measure"] == name and row["correct"] == ok
+            ]
             if values:
-                axis.hist(values, bins=edges, weights=np.ones(len(values)) / len(values), histtype="step", linewidth=2, color=color, label=f"{label} (n={len(values)})")
+                axis.hist(
+                    values,
+                    bins=edges,
+                    weights=np.ones(len(values)) / len(values),
+                    histtype="step",
+                    linewidth=2,
+                    color=color,
+                    label=f"{label} (n={len(values)})",
+                )
             else:
                 axis.plot([], [], color=color, label=f"{label} (n=0)")
-        axis.set(xlabel=name.capitalize(), ylabel="Fraction within correctness group", title=name.capitalize(), xlim=(0, upper + 1e-8))
+        axis.set(
+            xlabel=name.capitalize(),
+            ylabel="Fraction within correctness group",
+            title=name.capitalize(),
+            xlim=(0, upper + 1e-8),
+        )
         axis.legend(loc="best")
         style_axis(axis, grid="both")
     figure.suptitle(title, fontsize=12, color=INK, weight="semibold")
@@ -316,12 +325,30 @@ def plot_mc_sensitivity(report, stem, *, title):
     axes = figure.subplots(1, 2)
     rows = report["rows"]
     counts = [row["mc_samples"] for row in rows]
-    for name, label, color in (("mean_absolute_probability_difference_vs_full", "Probability MAE", CHART_COLORS[0]), ("mean_absolute_variance_difference_vs_full", "Variance MAE", CHART_COLORS[2])):
+    for name, label, color in (
+        ("mean_absolute_probability_difference_vs_full", "Probability MAE", CHART_COLORS[0]),
+        ("mean_absolute_variance_difference_vs_full", "Variance MAE", CHART_COLORS[2]),
+    ):
         axes[0].plot(counts, [row[name] for row in rows], marker="o", color=color, label=label)
-    axes[0].set(xlabel="MC passes (nested prefixes)", ylabel="Mean absolute difference", title="Stability vs full T", xticks=counts)
+    axes[0].set(
+        xlabel="MC passes (nested prefixes)",
+        ylabel="Mean absolute difference",
+        title="Stability vs full T",
+        xticks=counts,
+    )
     axes[0].legend()
-    axes[1].plot(counts, [row["mean_cumulative_pass_seconds"] for row in rows], marker="o", color=CHART_COLORS[1])
-    axes[1].set(xlabel="MC passes", ylabel="Mean cumulative seconds / WSI", title="Prefix runtime", xticks=counts)
+    axes[1].plot(
+        counts,
+        [row["mean_cumulative_pass_seconds"] for row in rows],
+        marker="o",
+        color=CHART_COLORS[1],
+    )
+    axes[1].set(
+        xlabel="MC passes",
+        ylabel="Mean cumulative seconds / WSI",
+        title="Prefix runtime",
+        xticks=counts,
+    )
     for axis in axes:
         style_axis(axis, grid="both")
     figure.suptitle(title, fontsize=12, color=INK, weight="semibold")
@@ -336,7 +363,9 @@ def plot_map_comparison(attention_dir, uncertainty_dir, preprocessing, record, s
 
     from lung_wsi_mil.experiments.artifacts import read_json
 
-    attention_dir, uncertainty_dir, preprocessing = map(Path, (attention_dir, uncertainty_dir, preprocessing))
+    attention_dir, uncertainty_dir, preprocessing = map(
+        Path, (attention_dir, uncertainty_dir, preprocessing)
+    )
     coverage_a = np.load(attention_dir / "coverage.npy", allow_pickle=False)
     coverage_u = np.load(uncertainty_dir / "coverage.npy", allow_pickle=False)
     if not np.array_equal(coverage_a, coverage_u):
@@ -349,11 +378,24 @@ def plot_map_comparison(attention_dir, uncertainty_dir, preprocessing, record, s
         with Image.open(preprocessing / thumbnail) as source:
             axes[0].imshow(np.array(source.convert("RGB")))
     else:
-        axes[0].text(0.5, 0.5, "Source thumbnail unavailable", ha="center", va="center", transform=axes[0].transAxes)
+        axes[0].text(
+            0.5,
+            0.5,
+            "Source thumbnail unavailable",
+            ha="center",
+            va="center",
+            transform=axes[0].transAxes,
+        )
     axes[0].set_title("Source WSI thumbnail")
     for axis, directory, overlay, heatmap, name in (
         (axes[1], attention_dir, "overlay.png", "heatmap.png", "Attention percentile"),
-        (axes[2], uncertainty_dir, "uncertainty_overlay.png", "uncertainty_heatmap.png", "Patch MC variance"),
+        (
+            axes[2],
+            uncertainty_dir,
+            "uncertainty_overlay.png",
+            "uncertainty_heatmap.png",
+            "Patch MC variance",
+        ),
     ):
         path = directory / overlay
         if not path.is_file():
@@ -363,7 +405,22 @@ def plot_map_comparison(attention_dir, uncertainty_dir, preprocessing, record, s
         axis.set_title(name)
     for axis in axes:
         axis.set_axis_off()
-    figure.colorbar(ScalarMappable(norm=Normalize(0, 100), cmap="viridis"), ax=axes[1], fraction=0.05, label="Within-slide percentile")
-    figure.colorbar(ScalarMappable(norm=Normalize(0, 0.25), cmap="magma"), ax=axes[2], fraction=0.05, label="MC probability variance")
-    figure.suptitle(f"{title}\nP(tumor)={record['probability_tumor']:.3f} | entropy={record['predictive_entropy']:.3f} | variance={record['predictive_variance']:.5f}", fontsize=11, color=INK, weight="semibold")
+    figure.colorbar(
+        ScalarMappable(norm=Normalize(0, 100), cmap="viridis"),
+        ax=axes[1],
+        fraction=0.05,
+        label="Within-slide percentile",
+    )
+    figure.colorbar(
+        ScalarMappable(norm=Normalize(0, 0.25), cmap="magma"),
+        ax=axes[2],
+        fraction=0.05,
+        label="MC probability variance",
+    )
+    figure.suptitle(
+        f"{title}\nP(tumor)={record['probability_tumor']:.3f} | entropy={record['predictive_entropy']:.3f} | variance={record['predictive_variance']:.5f}",
+        fontsize=11,
+        color=INK,
+        weight="semibold",
+    )
     save_figure(figure, stem)

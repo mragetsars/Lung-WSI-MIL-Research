@@ -152,9 +152,7 @@ class AMIL(nn.Module):
         y_hat = (y_prob >= self.threshold).float()
 
         if return_patch_probabilities:
-            patch_probabilities = self.classifier[1](
-                patch_logits
-            ).transpose(1, 0)
+            patch_probabilities = self.classifier[1](patch_logits).transpose(1, 0)
 
             return (
                 y_prob,

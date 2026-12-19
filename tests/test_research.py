@@ -24,17 +24,28 @@ from tests.test_training import make_batch
 
 def record(slide, patient, label, p, variance=None, count=0):
     entropy = -(p * math.log(p) + (1 - p) * math.log1p(-p)) if 0 < p < 1 else 0.0
-    return {"slide_id": slide, "patient_id": patient, "y_true": label,
-            "probability_tumor": p, "predictive_variance": variance,
-            "predictive_entropy": entropy, "mc_samples": count, "y_pred": int(p >= 0.5),
-            "view": "Original", "patch_count": 3, "inference_time_seconds": 1.0}
+    return {
+        "slide_id": slide,
+        "patient_id": patient,
+        "y_true": label,
+        "probability_tumor": p,
+        "predictive_variance": variance,
+        "predictive_entropy": entropy,
+        "mc_samples": count,
+        "y_pred": int(p >= 0.5),
+        "view": "Original",
+        "patch_count": 3,
+        "inference_time_seconds": 1.0,
+    }
 
 
 def test_raw_samples_reconstruct_population_statistics_and_prefixes():
     p = np.array([0.1, 0.9] * 5)
     q = np.array([0.7] * 10)
-    records = [record("a", "A", 0, float(p.mean()), float(p.var()), 10),
-               record("b", "B", 1, float(q.mean()), float(q.var()), 10)]
+    records = [
+        record("a", "A", 0, float(p.mean()), float(p.var()), 10),
+        record("b", "B", 1, float(q.mean()), float(q.var()), 10),
+    ]
     elapsed = np.linspace(0.01, 0.5, 10)
     rows = raw_mc_rows(records[0], p, elapsed, {"seed": 2}, "test")
     rows += raw_mc_rows(records[1], q, elapsed, {"seed": 2}, "test")
@@ -61,8 +72,12 @@ def test_raw_samples_reject_invalid_summary_or_timing():
 
 
 def test_bootstrap_preserves_whole_mixed_label_patient_clusters():
-    records = [record("a", "A", 0, 0.1), record("b", "A", 1, 0.9),
-               record("c", "B", 0, 0.1), record("d", "B", 1, 0.9)]
+    records = [
+        record("a", "A", 0, 0.1),
+        record("b", "A", 1, 0.9),
+        record("c", "B", 0, 0.1),
+        record("d", "B", 1, 0.9),
+    ]
     policy = {"entropy": fit_uncertainty_policy([0.6])}
     result = patient_bootstrap_metrics(records, policy, resamples=20, seed=7)
     assert result["patients"] == 2
@@ -154,8 +169,13 @@ def test_evaluation_raw_callback_and_filter_preserve_model_state():
     state = {k: v.clone() for k, v in model.state_dict().items()}
     batch = make_batch([torch.randn(7, 2)], [1])
     samples = []
-    result = evaluate_model(model, [batch], mc_samples=5, patch_filter_threshold=0.25,
-                            mc_samples_callback=lambda *args: samples.append(args))
+    result = evaluate_model(
+        model,
+        [batch],
+        mc_samples=5,
+        patch_filter_threshold=0.25,
+        mc_samples_callback=lambda *args: samples.append(args),
+    )
     r, probabilities, times = samples[0]
     assert len(raw_mc_rows(r, probabilities, times, {}, "test")) == 5
     assert result["patch_filter_predictions"][0]["retained_patches"] == 7

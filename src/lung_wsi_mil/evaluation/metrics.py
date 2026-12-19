@@ -29,14 +29,11 @@ def validate_predictions(labels, probabilities, threshold=0.5):
     return labels.astype(np.int64), probabilities
 
 
-
 def _calibration_bins(scores, outcomes, n_bins):
     """Equal-width bins; empty bins remain explicitly undefined."""
     edges = np.arange(n_bins + 1, dtype=np.float64) / n_bins
 
-    indices = np.searchsorted(
-        edges, scores, side="right"
-    ) - 1
+    indices = np.searchsorted(edges, scores, side="right") - 1
 
     indices = np.clip(indices, 0, n_bins - 1)
 
@@ -50,52 +47,38 @@ def _calibration_bins(scores, outcomes, n_bins):
         mean_score = float(scores[mask].mean()) if count else None
         observed_rate = float(outcomes[mask].mean()) if count else None
 
-        gap = (
-            abs(mean_score - observed_rate)
-            if count else None
-        )
+        gap = abs(mean_score - observed_rate) if count else None
 
-        contribution = (
-            count / len(scores) * gap
-            if count else 0.0
-        )
+        contribution = count / len(scores) * gap if count else 0.0
 
         ece += contribution
 
-        bins.append({
-            "bin_index": index,
-            "lower": float(edges[index]),
-            "upper": float(edges[index + 1]),
-            "count": count,
-            "mean_score": mean_score,
-            "observed_rate": observed_rate,
-            "absolute_gap": gap,
-            "ece_contribution": contribution,
-        })
+        bins.append(
+            {
+                "bin_index": index,
+                "lower": float(edges[index]),
+                "upper": float(edges[index + 1]),
+                "count": count,
+                "mean_score": mean_score,
+                "observed_rate": observed_rate,
+                "absolute_gap": gap,
+                "ece_contribution": contribution,
+            }
+        )
 
     return bins, float(ece)
 
 
 def calibration_report(labels, probabilities, *, n_bins=10):
     """Evaluate calibration without fitting or modifying predictions."""
-    labels, probabilities = validate_predictions(
-        labels, probabilities
-    )
+    labels, probabilities = validate_predictions(labels, probabilities)
 
-    if (
-        isinstance(n_bins, bool)
-        or not isinstance(n_bins, int)
-        or n_bins <= 0
-    ):
+    if isinstance(n_bins, bool) or not isinstance(n_bins, int) or n_bins <= 0:
         raise ValueError("n_bins must be a positive integer.")
 
-    probability_bins, ece = _calibration_bins(
-        probabilities, labels, n_bins
-    )
+    probability_bins, ece = _calibration_bins(probabilities, labels, n_bins)
 
-    predicted_class = (
-        probabilities >= 0.5
-    ).astype(np.int64)
+    predicted_class = (probabilities >= 0.5).astype(np.int64)
 
     confidence = np.where(
         predicted_class == 1,
@@ -103,29 +86,21 @@ def calibration_report(labels, probabilities, *, n_bins=10):
         1.0 - probabilities,
     )
 
-    correct = (
-        predicted_class == labels
-    ).astype(np.int64)
+    correct = (predicted_class == labels).astype(np.int64)
 
-    top_label_bins, top_label_ece = _calibration_bins(
-        confidence, correct, n_bins
-    )
+    top_label_bins, top_label_ece = _calibration_bins(confidence, correct, n_bins)
 
     return {
         "schema_version": 1,
         "n_slides": len(labels),
         "n_bins": n_bins,
-        "brier_score": float(
-            brier_score_loss(labels, probabilities)
-        ),
+        "brier_score": float(brier_score_loss(labels, probabilities)),
         "ece": ece,
         "top_label_ece": top_label_ece,
         "bins": probability_bins,
         "top_label_bins": top_label_bins,
         "binning": "equal-width; left-closed, right-open except final bin",
-        "ece_definition": (
-            "Tumor probability versus observed tumor frequency"
-        ),
+        "ece_definition": ("Tumor probability versus observed tumor frequency"),
         "top_label_ece_definition": (
             "Maximum binary class probability versus classification correctness; "
             "argmax decision with threshold 0.5"

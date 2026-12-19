@@ -86,7 +86,6 @@ def test_original_only_collate_retains_one_bag_and_aligned_metadata_per_slide():
     assert (batch[1][1, 1] == -1).all()
 
 
-
 def test_mc_dropout_returns_stochastic_samples_and_restores_eval_state():
     torch.manual_seed(123)
     model = AMIL(input_dim=2, attention_dim=16, dropout_rate=0.5)
@@ -129,8 +128,7 @@ def test_mc_dropout_returns_stochastic_samples_and_restores_eval_state():
     assert torch.isfinite(result["variance_patch_probability"]).all()
 
     assert (
-        (result["patch_probability_samples"] >= 0)
-        & (result["patch_probability_samples"] <= 1)
+        (result["patch_probability_samples"] >= 0) & (result["patch_probability_samples"] <= 1)
     ).all()
 
     assert (result["variance_patch_probability"] >= 0).all()
@@ -139,19 +137,14 @@ def test_mc_dropout_returns_stochastic_samples_and_restores_eval_state():
     assert result["inference_time_seconds"] >= 0
 
     p = result["mean_probability"]
-    expected_entropy = (
-        0.0 if p in (0.0, 1.0)
-        else -(p * math.log(p) + (1.0 - p) * math.log1p(-p))
-    )
+    expected_entropy = 0.0 if p in (0.0, 1.0) else -(p * math.log(p) + (1.0 - p) * math.log1p(-p))
     assert result["predictive_entropy"] == pytest.approx(expected_entropy)
     assert 0.0 <= result["predictive_entropy"] <= math.log(2)
 
     assert result["variance_probability"] == pytest.approx(
         result["probability_samples"].var(unbiased=False).item()
     )
-    assert result["mean_probability"] == pytest.approx(
-        result["probability_samples"].mean().item()
-    )
+    assert result["mean_probability"] == pytest.approx(result["probability_samples"].mean().item())
     torch.testing.assert_close(
         result["mean_attention"],
         result["attention_samples"].mean(dim=0),
@@ -164,10 +157,7 @@ def test_mc_dropout_returns_stochastic_samples_and_restores_eval_state():
     )
 
     assert len(observed_states) == 30
-    assert all(
-        state == (False, False, True, True, False)
-        for state in observed_states
-    )
+    assert all(state == (False, False, True, True, False) for state in observed_states)
 
     torch.testing.assert_close(
         result["mean_patch_probability"],
@@ -182,10 +172,7 @@ def test_mc_dropout_returns_stochastic_samples_and_restores_eval_state():
         ),
     )
     assert model.training is False
-    assert all(
-        torch.equal(before[key], value)
-        for key, value in model.state_dict().items()
-    )
+    assert all(torch.equal(before[key], value) for key, value in model.state_dict().items())
 
 
 def test_mc_dropout_restores_original_training_mode():

@@ -1,4 +1,3 @@
-
 """Uncertainty-based selective prediction with validation-only thresholds."""
 
 import math
@@ -16,32 +15,20 @@ TARGET_COVERAGE = 0.8
 def _validate_uncertainty(values):
     values = np.asarray(values, dtype=np.float64)
 
-    if (
-        values.ndim != 1
-        or not len(values)
-        or not np.isfinite(values).all()
-        or (values < 0).any()
-    ):
-        raise ValueError(
-            "Uncertainty must be a nonempty finite nonnegative vector."
-        )
+    if values.ndim != 1 or not len(values) or not np.isfinite(values).all() or (values < 0).any():
+        raise ValueError("Uncertainty must be a nonempty finite nonnegative vector.")
 
     return values
 
 
 def _prepare(labels, probabilities, uncertainty, threshold):
-    labels, probabilities = validate_predictions(
-        labels, probabilities, threshold
-    )
+    labels, probabilities = validate_predictions(labels, probabilities, threshold)
     uncertainty = _validate_uncertainty(uncertainty)
 
     if uncertainty.shape != labels.shape:
         raise ValueError("Uncertainty must align with predictions.")
 
-    errors = (
-        (probabilities >= threshold).astype(np.int64)
-        != labels
-    ).astype(np.int64)
+    errors = ((probabilities >= threshold).astype(np.int64) != labels).astype(np.int64)
 
     return labels, probabilities, uncertainty, errors
 
@@ -54,17 +41,13 @@ def risk_coverage_curve(
     threshold=0.5,
 ):
     """Keep equal-uncertainty slides together; integrate by coverage increments."""
-    _, _, uncertainty, errors = _prepare(
-        labels, probabilities, uncertainty, threshold
-    )
+    _, _, uncertainty, errors = _prepare(labels, probabilities, uncertainty, threshold)
 
     order = np.argsort(uncertainty, kind="stable")
     scores = uncertainty[order]
     cumulative_errors = np.cumsum(errors[order])
 
-    endpoints = np.flatnonzero(
-        np.r_[scores[1:] != scores[:-1], True]
-    )
+    endpoints = np.flatnonzero(np.r_[scores[1:] != scores[:-1], True])
 
     points = []
     previous_coverage = 0.0
@@ -79,15 +62,17 @@ def risk_coverage_curve(
 
         aurc += (coverage - previous_coverage) * risk
 
-        points.append({
-            "uncertainty_threshold": float(scores[index]),
-            "accepted": accepted,
-            "rejected": len(scores) - accepted,
-            "incorrect": incorrect,
-            "coverage": coverage,
-            "risk": risk,
-            "accuracy": 1.0 - risk,
-        })
+        points.append(
+            {
+                "uncertainty_threshold": float(scores[index]),
+                "accepted": accepted,
+                "rejected": len(scores) - accepted,
+                "incorrect": incorrect,
+                "coverage": coverage,
+                "risk": risk,
+                "accuracy": 1.0 - risk,
+            }
+        )
 
         previous_coverage = coverage
 
@@ -96,9 +81,7 @@ def risk_coverage_curve(
         "aurc": float(aurc),
         "full_coverage_risk": points[-1]["risk"],
         "points": points,
-        "integration": (
-            "Coverage increments weighted by risk at their right endpoint"
-        ),
+        "integration": ("Coverage increments weighted by risk at their right endpoint"),
         "tie_policy": "All equal-uncertainty observations accepted together",
         "unit": "one Original view per slide",
     }
@@ -110,9 +93,7 @@ def fit_uncertainty_policy(
     target_coverage=TARGET_COVERAGE,
 ):
     """Fit thresholds using validation uncertainty only."""
-    scores = np.sort(
-        _validate_uncertainty(validation_uncertainty)
-    )
+    scores = np.sort(_validate_uncertainty(validation_uncertainty))
 
     if (
         isinstance(target_coverage, bool)
@@ -133,15 +114,12 @@ def fit_uncertainty_policy(
         "target_coverage": float(target_coverage),
         "validation_n_slides": len(scores),
         "acceptance_threshold": cutoff,
-        "validation_achieved_coverage": float(
-            (scores <= cutoff).mean()
-        ),
+        "validation_achieved_coverage": float((scores <= cutoff).mean()),
         "low_upper": boundary(1 / 3),
         "medium_upper": boundary(2 / 3),
         "acceptance_rule": "uncertainty <= acceptance_threshold",
         "group_rule": (
-            "Low <= low_upper; Medium > low_upper and <= medium_upper; "
-            "High > medium_upper"
+            "Low <= low_upper; Medium > low_upper and <= medium_upper; High > medium_upper"
         ),
         "test_used_for_selection": False,
     }
@@ -191,16 +169,15 @@ def apply_uncertainty_policy(
             "fraction": count / len(labels),
             "incorrect": int(errors[mask].sum()),
             "risk": float(errors[mask].mean()) if count else None,
-            "mean_uncertainty": (
-                float(uncertainty[mask].mean()) if count else None
-            ),
+            "mean_uncertainty": (float(uncertainty[mask].mean()) if count else None),
             "metrics": (
                 binary_metrics(
                     labels[mask],
                     probabilities[mask],
                     threshold=threshold,
                 )
-                if count else None
+                if count
+                else None
             ),
         }
 
@@ -208,10 +185,7 @@ def apply_uncertainty_policy(
         "coverage": float(accepted.mean()),
         "accepted": summarize(accepted),
         "rejected": summarize(~accepted),
-        "groups": {
-            name: summarize(mask)
-            for name, mask in masks.items()
-        },
+        "groups": {name: summarize(mask) for name, mask in masks.items()},
         "policy": policy,
     }
 
@@ -221,15 +195,9 @@ def uncertainty_measures(records):
     if not records:
         raise ValueError("No prediction records.")
 
-    measures = {
-        "entropy": _validate_uncertainty([
-            row["predictive_entropy"] for row in records
-        ])
-    }
+    measures = {"entropy": _validate_uncertainty([row["predictive_entropy"] for row in records])}
 
-    variances = [
-        row["predictive_variance"] for row in records
-    ]
+    variances = [row["predictive_variance"] for row in records]
 
     available = [value is not None for value in variances]
 

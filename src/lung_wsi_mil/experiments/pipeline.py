@@ -533,9 +533,7 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                     validation_frame = partitions[seed][f"fold_{fold}_val"]
 
                     if set(validation_frame.patient_id) & set(frame.patient_id):
-                        raise ValueError(
-                            "Validation and test patients must not overlap."
-                        )
+                        raise ValueError("Validation and test patients must not overlap.")
 
                     validation_loader = create_mil_dataloader(
                         create_dataset_subset(dataset, validation_frame),
@@ -544,9 +542,7 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                         view_indices=(0,),
                     )
 
-                    mc_count = (
-                        config.mc_samples if config.dropout_rate > 0 else 0
-                    )
+                    mc_count = config.mc_samples if config.dropout_rate > 0 else 0
 
                     validation_raw, test_raw = [], []
                     validation_patch_scores = []
@@ -555,16 +551,28 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                     deterministic_policy = None
 
                     def validation_mc_callback(record, probabilities, elapsed):
-                        validation_raw.extend(raw_mc_rows(record, probabilities, elapsed, provenance, "validation"))
+                        validation_raw.extend(
+                            raw_mc_rows(record, probabilities, elapsed, provenance, "validation")
+                        )
 
                     def test_mc_callback(record, probabilities, elapsed):
-                        test_raw.extend(raw_mc_rows(record, probabilities, elapsed, provenance, "test"))
+                        test_raw.extend(
+                            raw_mc_rows(record, probabilities, elapsed, provenance, "test")
+                        )
 
                     def validation_patch_callback(record, coordinates, mean_probability, variance):
-                        exported = export_patch_uncertainty(directory / "validation_patch_uncertainty",
-                                                            record, coordinates, mean_probability, variance, provenance)
+                        exported = export_patch_uncertainty(
+                            directory / "validation_patch_uncertainty",
+                            record,
+                            coordinates,
+                            mean_probability,
+                            variance,
+                            provenance,
+                        )
                         validation_patch_paths.append(exported)
-                        validation_patch_scores.append(np.asarray(variance, dtype=np.float64).copy())
+                        validation_patch_scores.append(
+                            np.asarray(variance, dtype=np.float64).copy()
+                        )
 
                     seed_everything(derived_seed(seed, fold, 101))
 
@@ -579,9 +587,8 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
 
                     validation_records = validation["predictions"]
 
-                    if (
-                        set(row["slide_id"] for row in validation_records)
-                        != set(validation_frame.slide_id)
+                    if set(row["slide_id"] for row in validation_records) != set(
+                        validation_frame.slide_id
                     ):
                         raise ValueError("Validation prediction coverage mismatch.")
 
@@ -589,17 +596,12 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
 
                     atomic_csv(
                         validation_path,
-                        [
-                            {**provenance, **row}
-                            for row in validation_records
-                        ],
+                        [{**provenance, **row} for row in validation_records],
                     )
 
                     policies = {
                         name: fit_uncertainty_policy(scores)
-                        for name, scores in uncertainty_measures(
-                            validation_records
-                        ).items()
+                        for name, scores in uncertainty_measures(validation_records).items()
                     }
 
                     atomic_json(
@@ -609,9 +611,7 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                             "fit_split": "validation",
                             "selected_fold": fold,
                             "mc_samples": mc_count,
-                            "validation_predictions_sha256": hash_file(
-                                validation_path
-                            ),
+                            "validation_predictions_sha256": hash_file(validation_path),
                             "policies": policies,
                             "test_used_for_selection": False,
                         },
@@ -619,29 +619,60 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
 
                     if mc_count:
                         atomic_csv(directory / "mc_passes_validation.csv", validation_raw)
-                        validation_sensitivity = mc_prefix_report(validation_records, validation_raw, threshold=config.threshold)
-                        atomic_json(directory / "mc_sensitivity_validation.json", validation_sensitivity)
-                        atomic_csv(directory / "mc_sensitivity_validation.csv", validation_sensitivity["rows"])
-                        if {path.stem for path in validation_patch_paths} != set(validation_frame.slide_id):
+                        validation_sensitivity = mc_prefix_report(
+                            validation_records, validation_raw, threshold=config.threshold
+                        )
+                        atomic_json(
+                            directory / "mc_sensitivity_validation.json", validation_sensitivity
+                        )
+                        atomic_csv(
+                            directory / "mc_sensitivity_validation.csv",
+                            validation_sensitivity["rows"],
+                        )
+                        if {path.stem for path in validation_patch_paths} != set(
+                            validation_frame.slide_id
+                        ):
                             raise ValueError("Validation patch uncertainty coverage mismatch.")
                         patch_policy = fit_patch_policy(np.concatenate(validation_patch_scores))
-                        atomic_json(directory / "patch_filter_policy.json", {
-                            **patch_policy, "provenance": provenance, "mc_samples": mc_count,
-                            "validation_patch_exports": {p.name: hash_file(p) for p in validation_patch_paths},
-                        })
+                        atomic_json(
+                            directory / "patch_filter_policy.json",
+                            {
+                                **patch_policy,
+                                "provenance": provenance,
+                                "mc_samples": mc_count,
+                                "validation_patch_exports": {
+                                    p.name: hash_file(p) for p in validation_patch_paths
+                                },
+                            },
+                        )
                         validation_patch_scores.clear()
                         # Freeze the deterministic comparator's independent entropy policy before test.
                         seed_everything(derived_seed(seed, fold, 103))
-                        deterministic_validation = evaluate_model(model, validation_loader, threshold=config.threshold)["predictions"]
-                        if {r["slide_id"] for r in deterministic_validation} != set(validation_frame.slide_id):
+                        deterministic_validation = evaluate_model(
+                            model, validation_loader, threshold=config.threshold
+                        )["predictions"]
+                        if {r["slide_id"] for r in deterministic_validation} != set(
+                            validation_frame.slide_id
+                        ):
                             raise ValueError("Deterministic validation coverage mismatch.")
-                        deterministic_policy = fit_uncertainty_policy(uncertainty_measures(deterministic_validation)["entropy"])
+                        deterministic_policy = fit_uncertainty_policy(
+                            uncertainty_measures(deterministic_validation)["entropy"]
+                        )
                         deterministic_validation_path = directory / "deterministic_validation.csv"
-                        atomic_csv(deterministic_validation_path, [{**provenance, **r} for r in deterministic_validation])
-                        atomic_json(directory / "deterministic_policy.json", {
-                            "provenance": provenance, "policy": deterministic_policy,
-                            "validation_predictions_sha256": hash_file(deterministic_validation_path),
-                        })
+                        atomic_csv(
+                            deterministic_validation_path,
+                            [{**provenance, **r} for r in deterministic_validation],
+                        )
+                        atomic_json(
+                            directory / "deterministic_policy.json",
+                            {
+                                "provenance": provenance,
+                                "policy": deterministic_policy,
+                                "validation_predictions_sha256": hash_file(
+                                    deterministic_validation_path
+                                ),
+                            },
+                        )
 
                     # Separate random stream for held-out MC evaluation.
                     seed_everything(derived_seed(seed, fold, 102))
@@ -685,10 +716,7 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                         )
                         patch_uncertainty_exports.append(exported)
 
-                        if (
-                            patch_root is not None
-                            and record["slide_id"] in heatmap_ids
-                        ):
+                        if patch_root is not None and record["slide_id"] in heatmap_ids:
                             title = record["slide_id"]
                             if not feature_info["official_provenance_verified"]:
                                 title = "SYNTHETIC / UNVERIFIED · " + title
@@ -696,13 +724,8 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                             uncertainty_maps.append(
                                 render_uncertainty_from_preprocessing(
                                     exported,
-                                    patch_root
-                                    / "slides"
-                                    / record["slide_id"]
-                                    / "preprocessing",
-                                    directory
-                                    / "uncertainty_maps"
-                                    / record["slide_id"],
+                                    patch_root / "slides" / record["slide_id"] / "preprocessing",
+                                    directory / "uncertainty_maps" / record["slide_id"],
                                     max_size=config.heatmap_max_size,
                                     title=title,
                                 )
@@ -715,10 +738,10 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                         attention_callback=attention_callback,
                         patch_uncertainty_callback=patch_uncertainty_callback,
                         mc_samples_callback=test_mc_callback,
-                        patch_filter_threshold=patch_policy["variance_threshold"] if patch_policy else None,
-                        mc_samples=(
-                            config.mc_samples if config.dropout_rate > 0 else 0
-                        ),
+                        patch_filter_threshold=patch_policy["variance_threshold"]
+                        if patch_policy
+                        else None,
+                        mc_samples=(config.mc_samples if config.dropout_rate > 0 else 0),
                     )
                     records = [{**provenance, **record} for record in evaluated["predictions"]]
                     if set(row["slide_id"] for row in records) != set(frame.slide_id):
@@ -736,43 +759,83 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                     metrics["mean_inference_time_seconds"] = runtime["mean_seconds"]
                     atomic_json(directory / "inference_runtime.json", runtime)
                     distributions = uncertainty_distribution(records)
-                    atomic_json(directory / "uncertainty_distribution.json", {"groups": distributions["groups"], "interpretation": distributions["interpretation"]})
+                    atomic_json(
+                        directory / "uncertainty_distribution.json",
+                        {
+                            "groups": distributions["groups"],
+                            "interpretation": distributions["interpretation"],
+                        },
+                    )
                     atomic_csv(directory / "uncertainty_distribution.csv", distributions["rows"])
                     diagnostic_title = f"Seed {seed} · held-out slides"
                     if not feature_info["official_provenance_verified"]:
                         diagnostic_title = "SYNTHETIC / UNVERIFIED · " + diagnostic_title
-                    plot_uncertainty_distribution(distributions, directory / "uncertainty_distribution", title=diagnostic_title)
+                    plot_uncertainty_distribution(
+                        distributions,
+                        directory / "uncertainty_distribution",
+                        title=diagnostic_title,
+                    )
 
                     if mc_count:
-                        if len(patch_uncertainty_exports) != len(records) or {p.stem for p in patch_uncertainty_exports} != set(frame.slide_id):
+                        if len(patch_uncertainty_exports) != len(records) or {
+                            p.stem for p in patch_uncertainty_exports
+                        } != set(frame.slide_id):
                             raise ValueError("Test patch uncertainty export coverage mismatch.")
                         expected_maps = heatmap_ids if patch_root is not None else set()
-                        if len(uncertainty_maps) != len(expected_maps) or {m["slide_id"] for m in uncertainty_maps} != expected_maps:
+                        if (
+                            len(uncertainty_maps) != len(expected_maps)
+                            or {m["slide_id"] for m in uncertainty_maps} != expected_maps
+                        ):
                             raise ValueError("Uncertainty map coverage mismatch.")
                         if {m["slide_id"] for m in rendered} != expected_maps:
                             raise ValueError("Attention and uncertainty map slides differ.")
                         by_id = {r["slide_id"]: r for r in records}
                         for slide_id in sorted(expected_maps):
-                            plot_map_comparison(directory / "heatmaps" / slide_id,
-                                                directory / "uncertainty_maps" / slide_id,
-                                                patch_root / "slides" / slide_id / "preprocessing",
-                                                by_id[slide_id], directory / "uncertainty_maps" / slide_id / "comparison",
-                                                title=f"{diagnostic_title} · {slide_id}")
+                            plot_map_comparison(
+                                directory / "heatmaps" / slide_id,
+                                directory / "uncertainty_maps" / slide_id,
+                                patch_root / "slides" / slide_id / "preprocessing",
+                                by_id[slide_id],
+                                directory / "uncertainty_maps" / slide_id / "comparison",
+                                title=f"{diagnostic_title} · {slide_id}",
+                            )
                         atomic_csv(directory / "mc_passes_test.csv", test_raw)
-                        sensitivity = mc_prefix_report(records, test_raw, threshold=config.threshold)
+                        sensitivity = mc_prefix_report(
+                            records, test_raw, threshold=config.threshold
+                        )
                         atomic_json(directory / "mc_sensitivity_test.json", sensitivity)
                         atomic_csv(directory / "mc_sensitivity_test.csv", sensitivity["rows"])
-                        plot_mc_sensitivity(sensitivity, directory / "mc_sensitivity_test", title=diagnostic_title)
+                        plot_mc_sensitivity(
+                            sensitivity, directory / "mc_sensitivity_test", title=diagnostic_title
+                        )
                         # No retraining or checkpoint change: contrast only inference mode.
                         seed_everything(derived_seed(seed, fold, 104))
-                        deterministic = evaluate_model(model, loader, threshold=config.threshold)["predictions"]
-                        atomic_csv(directory / "deterministic_test.csv", [{**provenance, **r} for r in deterministic])
-                        comparison = inference_comparison(records, deterministic, deterministic_policy, threshold=config.threshold)
+                        deterministic = evaluate_model(model, loader, threshold=config.threshold)[
+                            "predictions"
+                        ]
+                        atomic_csv(
+                            directory / "deterministic_test.csv",
+                            [{**provenance, **r} for r in deterministic],
+                        )
+                        comparison = inference_comparison(
+                            records, deterministic, deterministic_policy, threshold=config.threshold
+                        )
                         atomic_json(directory / "inference_comparison.json", comparison)
-                        filtering = patch_filter_report(evaluated["patch_filter_predictions"], deterministic, threshold=config.threshold)
-                        atomic_csv(directory / "patch_filter_predictions.csv", filtering.pop("rows"))
+                        filtering = patch_filter_report(
+                            evaluated["patch_filter_predictions"],
+                            deterministic,
+                            threshold=config.threshold,
+                        )
+                        atomic_csv(
+                            directory / "patch_filter_predictions.csv", filtering.pop("rows")
+                        )
                         atomic_json(directory / "patch_filter_report.json", filtering)
-                    elif patch_uncertainty_exports or uncertainty_maps or test_raw or evaluated["patch_filter_predictions"]:
+                    elif (
+                        patch_uncertainty_exports
+                        or uncertainty_maps
+                        or test_raw
+                        or evaluated["patch_filter_predictions"]
+                    ):
                         raise ValueError("Unexpected MC artifacts for a deterministic baseline.")
 
                     selective_reports = {}
@@ -780,9 +843,7 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                     test_measures = uncertainty_measures(records)
 
                     if set(test_measures) != set(policies):
-                        raise ValueError(
-                            "Validation and test uncertainty measures differ."
-                        )
+                        raise ValueError("Validation and test uncertainty measures differ.")
 
                     for name, scores in test_measures.items():
                         curve = risk_coverage_curve(
@@ -807,12 +868,8 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                         }
 
                         metrics[f"aurc_{name}"] = curve["aurc"]
-                        metrics[f"selective_coverage_{name}"] = (
-                            operating_point["coverage"]
-                        )
-                        metrics[f"selective_risk_{name}"] = (
-                            operating_point["accepted"]["risk"]
-                        )
+                        metrics[f"selective_coverage_{name}"] = operating_point["coverage"]
+                        metrics[f"selective_risk_{name}"] = operating_point["accepted"]["risk"]
                         metrics[f"referral_fraction_{name}"] = 1.0 - operating_point["coverage"]
 
                         atomic_csv(
@@ -835,15 +892,16 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                         selective_reports,
                     )
                     uncertainty = patient_bootstrap_metrics(
-                        records, policies, threshold=config.threshold,
-                        resamples=config.bootstrap_resamples, seed=seed,
+                        records,
+                        policies,
+                        threshold=config.threshold,
+                        resamples=config.bootstrap_resamples,
+                        seed=seed,
                     )
                     atomic_csv(directory / "predictions.csv", records)
                     atomic_json(directory / "metrics.json", metrics)
 
-                    calibration = calibration_report(
-                        labels, probabilities
-                    )
+                    calibration = calibration_report(labels, probabilities)
 
                     atomic_json(
                         directory / "calibration.json",
@@ -940,9 +998,7 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                 "patch_uncertainty_slides": sum(
                     item["patch_uncertainty_slides"] for item in results
                 ),
-                "uncertainty_maps": sum(
-                    item["uncertainty_maps"] for item in results
-                ),
+                "uncertainty_maps": sum(item["uncertainty_maps"] for item in results),
                 "heatmaps": sum(item["heatmaps"] for item in results),
                 "heatmap_status": "generated" if patch_root else "not_requested",
                 "selection_policy": manifest["identity"]["protocol"],
@@ -955,25 +1011,73 @@ def evaluate_experiment(*, output, features=None, patch_root=None, resume=False)
                     comparison = read_json(seed_directory / "inference_comparison.json")
                     for mode, value in comparison["modes"].items():
                         m = value["metrics"]
-                        referral = (1.0 - value["selective_entropy"]["coverage"] if mode == "deterministic"
-                                    else item["metrics"]["referral_fraction_entropy"])
-                        comparison_rows.append({"seed": item["seed"], "model_id": config.model_id,
-                            "inference_mode": mode, "checkpoint_sha256": item["checkpoint_sha256"],
-                            "mc_samples": value["mc_samples"],
-                            **{k: m[k] for k in ("auroc", "accuracy", "sensitivity", "specificity", "balanced_accuracy", "brier_score", "ece", "top_label_ece")},
-                            "aurc_entropy": value["aurc_entropy"], "referral_fraction_entropy": referral,
-                            "aurc_variance": item["metrics"].get("aurc_variance") if mode == "mc" else None,
-                            "referral_fraction_variance": item["metrics"].get("referral_fraction_variance") if mode == "mc" else None,
-                            "mean_inference_time_seconds": value["runtime"]["mean_seconds"]})
+                        referral = (
+                            1.0 - value["selective_entropy"]["coverage"]
+                            if mode == "deterministic"
+                            else item["metrics"]["referral_fraction_entropy"]
+                        )
+                        comparison_rows.append(
+                            {
+                                "seed": item["seed"],
+                                "model_id": config.model_id,
+                                "inference_mode": mode,
+                                "checkpoint_sha256": item["checkpoint_sha256"],
+                                "mc_samples": value["mc_samples"],
+                                **{
+                                    k: m[k]
+                                    for k in (
+                                        "auroc",
+                                        "accuracy",
+                                        "sensitivity",
+                                        "specificity",
+                                        "balanced_accuracy",
+                                        "brier_score",
+                                        "ece",
+                                        "top_label_ece",
+                                    )
+                                },
+                                "aurc_entropy": value["aurc_entropy"],
+                                "referral_fraction_entropy": referral,
+                                "aurc_variance": item["metrics"].get("aurc_variance")
+                                if mode == "mc"
+                                else None,
+                                "referral_fraction_variance": item["metrics"].get(
+                                    "referral_fraction_variance"
+                                )
+                                if mode == "mc"
+                                else None,
+                                "mean_inference_time_seconds": value["runtime"]["mean_seconds"],
+                            }
+                        )
                 else:
                     m = item["metrics"]
-                    comparison_rows.append({"seed": item["seed"], "model_id": config.model_id,
-                        "inference_mode": "deterministic", "checkpoint_sha256": item["checkpoint_sha256"],
-                        "mc_samples": 0,
-                        **{k: m[k] for k in ("auroc", "accuracy", "sensitivity", "specificity", "balanced_accuracy", "brier_score", "ece", "top_label_ece")},
-                        "aurc_entropy": m["aurc_entropy"], "referral_fraction_entropy": m["referral_fraction_entropy"],
-                        "aurc_variance": None, "referral_fraction_variance": None,
-                        "mean_inference_time_seconds": m["mean_inference_time_seconds"]})
+                    comparison_rows.append(
+                        {
+                            "seed": item["seed"],
+                            "model_id": config.model_id,
+                            "inference_mode": "deterministic",
+                            "checkpoint_sha256": item["checkpoint_sha256"],
+                            "mc_samples": 0,
+                            **{
+                                k: m[k]
+                                for k in (
+                                    "auroc",
+                                    "accuracy",
+                                    "sensitivity",
+                                    "specificity",
+                                    "balanced_accuracy",
+                                    "brier_score",
+                                    "ece",
+                                    "top_label_ece",
+                                )
+                            },
+                            "aurc_entropy": m["aurc_entropy"],
+                            "referral_fraction_entropy": m["referral_fraction_entropy"],
+                            "aurc_variance": None,
+                            "referral_fraction_variance": None,
+                            "mean_inference_time_seconds": m["mean_inference_time_seconds"],
+                        }
+                    )
             atomic_csv(test / "research_comparison.csv", comparison_rows)
             atomic_json(test / "summary.json", summary)
             lines = [

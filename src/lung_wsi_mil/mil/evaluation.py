@@ -27,8 +27,12 @@ def _filtered_patch_predictions(model, bag, variance, cutoff, slide_id):
     retained = len(keep)
     seed = int.from_bytes(hashlib.sha256(slide_id.encode("utf-8")).digest()[:8], "little")
     if not retained:
-        return {"retained_patches": 0, "filtered_probability": None,
-                "random_probability": None, "random_subset_seed": str(seed)}
+        return {
+            "retained_patches": 0,
+            "filtered_probability": None,
+            "random_probability": None,
+            "random_subset_seed": str(seed),
+        }
     rng = np.random.default_rng(seed)
     random_indices = np.sort(rng.choice(len(variance), size=retained, replace=False))
 
@@ -40,8 +44,12 @@ def _filtered_patch_predictions(model, bag, variance, cutoff, slide_id):
             raise ValueError("Invalid filtered-bag probability.")
         return value
 
-    return {"retained_patches": retained, "filtered_probability": predict(keep),
-            "random_probability": predict(random_indices), "random_subset_seed": str(seed)}
+    return {
+        "retained_patches": retained,
+        "filtered_probability": predict(keep),
+        "random_probability": predict(random_indices),
+        "random_subset_seed": str(seed),
+    }
 
 
 def mc_dropout_predict(
@@ -71,9 +79,7 @@ def mc_dropout_predict(
         raise ValueError("features and model parameters must use the same device.")
 
     dropout_modules = [
-        module
-        for module in model.modules()
-        if isinstance(module, nn.Dropout) and module.p > 0
+        module for module in model.modules() if isinstance(module, nn.Dropout) and module.p > 0
     ]
     if not dropout_modules:
         raise ValueError("MC Dropout requires at least one Dropout layer with p > 0.")
@@ -118,9 +124,9 @@ def mc_dropout_predict(
 
                 if not isinstance(prediction, torch.Tensor) or prediction.numel() != 1:
                     raise ValueError("AMIL must return one binary prediction per WSI.")
-                if (
-                    not torch.isfinite(prediction).all().item()
-                    or float(prediction.item()) not in (0.0, 1.0)
+                if not torch.isfinite(prediction).all().item() or float(prediction.item()) not in (
+                    0.0,
+                    1.0,
                 ):
                     raise ValueError("MC prediction must be a finite binary value.")
 
@@ -144,35 +150,26 @@ def mc_dropout_predict(
                     raise TypeError("Patch probabilities must be a tensor.")
 
                 if patch_probabilities.shape != (1, features.shape[0]):
-                    raise ValueError(
-                        "Patch probabilities must have shape "
-                        "[1, number_of_patches]."
-                    )
+                    raise ValueError("Patch probabilities must have shape [1, number_of_patches].")
 
                 if (
                     not torch.isfinite(patch_probabilities).all().item()
                     or (patch_probabilities < 0).any().item()
                     or (patch_probabilities > 1).any().item()
                 ):
-                    raise ValueError(
-                        "Patch probabilities must be finite and in [0, 1]."
-                    )
+                    raise ValueError("Patch probabilities must be finite and in [0, 1].")
 
                 probability_samples.append(probability_value.detach())
                 prediction_samples.append(prediction.reshape(()).detach())
                 attention_samples.append(attention.squeeze(0).detach())
-                patch_probability_samples.append(
-                    patch_probabilities.squeeze(0).detach()
-                )
+                patch_probability_samples.append(patch_probabilities.squeeze(0).detach())
                 _synchronize(target_device)
                 cumulative_pass_seconds.append(time.perf_counter() - started)
 
         probabilities = torch.stack(probability_samples).cpu()
         predictions = torch.stack(prediction_samples).cpu()
         attentions = torch.stack(attention_samples).cpu()
-        patch_probabilities = torch.stack(
-            patch_probability_samples
-        ).cpu()
+        patch_probabilities = torch.stack(patch_probability_samples).cpu()
 
         mean_patch_probability = patch_probabilities.mean(dim=0)
         variance_patch_probability = patch_probabilities.var(
@@ -215,13 +212,11 @@ def mc_dropout_predict(
     }
 
 
-
 def _binary_entropy(probability):
     if probability <= 0.0 or probability >= 1.0:
         return 0.0
     return float(
-        -probability * math.log(probability)
-        -(1.0 - probability) * math.log1p(-probability)
+        -probability * math.log(probability) - (1.0 - probability) * math.log1p(-probability)
     )
 
 
@@ -238,28 +233,22 @@ def evaluate_model(
     mc_samples=0,
 ):
     """Evaluate Original-only bags with optional MC Dropout uncertainty."""
-    if (
-        isinstance(mc_samples, bool)
-        or not isinstance(mc_samples, int)
-        or mc_samples < 0
-    ):
+    if isinstance(mc_samples, bool) or not isinstance(mc_samples, int) or mc_samples < 0:
         raise ValueError("mc_samples must be a nonnegative integer.")
 
     if mc_samples > 0 and not any(
-        isinstance(module, nn.Dropout) and module.p > 0
-        for module in model.modules()
+        isinstance(module, nn.Dropout) and module.p > 0 for module in model.modules()
     ):
         raise ValueError("MC evaluation requires an active Dropout layer.")
 
-    if patch_uncertainty_callback is not None and not callable(
-        patch_uncertainty_callback
-    ):
+    if patch_uncertainty_callback is not None and not callable(patch_uncertainty_callback):
         raise TypeError("patch_uncertainty_callback must be callable.")
 
     if mc_samples_callback is not None and not callable(mc_samples_callback):
         raise TypeError("mc_samples_callback must be callable.")
     if patch_filter_threshold is not None and (
-        not mc_samples or isinstance(patch_filter_threshold, bool)
+        not mc_samples
+        or isinstance(patch_filter_threshold, bool)
         or not math.isfinite(patch_filter_threshold)
         or not 0 <= patch_filter_threshold <= 0.25 + 1e-8
     ):
@@ -274,9 +263,7 @@ def evaluate_model(
     try:
         with torch.inference_mode():
             for batch in dataloader:
-                bags, labels, slide_ids = _prepare_batch(
-                    batch, model, target_device
-                )
+                bags, labels, slide_ids = _prepare_batch(batch, model, target_device)
                 coordinates, patient_ids, augmented = batch[1], batch[4], batch[5]
 
                 if bool(augmented.any()):
@@ -297,19 +284,12 @@ def evaluate_model(
                     mask = padding.cpu()
                     count = int((~mask).sum())
 
-                    if (
-                        not count
-                        or bool(mask[:count].any())
-                        or bool((~mask[count:]).any())
-                    ):
+                    if not count or bool(mask[:count].any()) or bool((~mask[count:]).any()):
                         raise ValueError(
                             "Padding must be a complete contiguous tail after a nonempty bag."
                         )
 
-                    if (
-                        not bool(torch.all(coords[mask] == -1))
-                        or bool((coords[~mask] < 0).any())
-                    ):
+                    if not bool(torch.all(coords[mask] == -1)) or bool((coords[~mask] < 0).any()):
                         raise ValueError(
                             "Coordinate padding must align exactly with embedding padding."
                         )
@@ -324,39 +304,20 @@ def evaluate_model(
                         raise ValueError("Unpadded embeddings must be finite.")
 
                     if mc_samples > 0:
-                        mc_result = mc_dropout_predict(
-                            model, bag, num_samples=mc_samples
-                        )
+                        mc_result = mc_dropout_predict(model, bag, num_samples=mc_samples)
                         probability = float(mc_result["mean_probability"])
-                        predictive_variance = float(
-                            mc_result["variance_probability"]
-                        )
-                        predictive_entropy = float(
-                            mc_result["predictive_entropy"]
-                        )
-                        inference_time = float(
-                            mc_result["inference_time_seconds"]
-                        )
-                        patch_mean_probability = (
-                            mc_result["mean_patch_probability"].numpy()
-                        )
-                        patch_variance_probability = (
-                            mc_result["variance_patch_probability"].numpy()
-                        )
+                        predictive_variance = float(mc_result["variance_probability"])
+                        predictive_entropy = float(mc_result["predictive_entropy"])
+                        inference_time = float(mc_result["inference_time_seconds"])
+                        patch_mean_probability = mc_result["mean_patch_probability"].numpy()
+                        patch_variance_probability = mc_result["variance_patch_probability"].numpy()
 
-                        if (
-                            patch_mean_probability.shape != (count,)
-                            or patch_variance_probability.shape != (count,)
-                        ):
-                            raise ValueError(
-                                "Patch uncertainty must align with the unpadded bag."
-                            )
+                        if patch_mean_probability.shape != (
+                            count,
+                        ) or patch_variance_probability.shape != (count,):
+                            raise ValueError("Patch uncertainty must align with the unpadded bag.")
 
-                        weights = (
-                            mc_result["mean_attention"]
-                            .unsqueeze(0)
-                            .numpy()
-                        )
+                        weights = mc_result["mean_attention"].unsqueeze(0).numpy()
                     else:
                         _synchronize(target_device)
                         started = time.perf_counter()
@@ -364,28 +325,19 @@ def evaluate_model(
                         _synchronize(target_device)
                         inference_time = time.perf_counter() - started
 
-                        if (
-                            probability_tensor.numel() != 1
-                            or not bool(torch.isfinite(probability_tensor).all())
+                        if probability_tensor.numel() != 1 or not bool(
+                            torch.isfinite(probability_tensor).all()
                         ):
-                            raise ValueError(
-                                "Model must return one finite probability per bag."
-                            )
+                            raise ValueError("Model must return one finite probability per bag.")
 
-                        if (
-                            prediction_tensor.numel() != 1
-                            or float(prediction_tensor.item())
-                            not in (0.0, 1.0)
-                        ):
-                            raise ValueError(
-                                "Model must return one binary prediction per bag."
-                            )
+                        if prediction_tensor.numel() != 1 or float(
+                            prediction_tensor.item()
+                        ) not in (0.0, 1.0):
+                            raise ValueError("Model must return one binary prediction per bag.")
 
                         probability = float(probability_tensor.item())
 
-                        if float(prediction_tensor.item()) != int(
-                            probability >= threshold
-                        ):
+                        if float(prediction_tensor.item()) != int(probability >= threshold):
                             raise ValueError(
                                 "Model prediction does not match the frozen threshold."
                             )
@@ -425,25 +377,32 @@ def evaluate_model(
                     records.append(record)
 
                     if mc_samples > 0 and mc_samples_callback is not None:
-                        mc_samples_callback(record, mc_result["probability_samples"].numpy(),
-                                            mc_result["cumulative_pass_seconds"])
+                        mc_samples_callback(
+                            record,
+                            mc_result["probability_samples"].numpy(),
+                            mc_result["cumulative_pass_seconds"],
+                        )
                     if patch_filter_threshold is not None:
-                        patch_filter_predictions.append({
-                            "slide_id": slide_id, "patient_id": record["patient_id"],
-                            "y_true": record["y_true"], "patch_count": count,
-                            **_filtered_patch_predictions(model, bag, patch_variance_probability,
-                                                          patch_filter_threshold, slide_id),
-                        })
-
-                    if attention_callback is not None:
-                        attention_callback(
-                            record, coords.cpu().numpy(), weights[0]
+                        patch_filter_predictions.append(
+                            {
+                                "slide_id": slide_id,
+                                "patient_id": record["patient_id"],
+                                "y_true": record["y_true"],
+                                "patch_count": count,
+                                **_filtered_patch_predictions(
+                                    model,
+                                    bag,
+                                    patch_variance_probability,
+                                    patch_filter_threshold,
+                                    slide_id,
+                                ),
+                            }
                         )
 
-                    if (
-                        patch_uncertainty_callback is not None
-                        and mc_samples > 0
-                    ):
+                    if attention_callback is not None:
+                        attention_callback(record, coords.cpu().numpy(), weights[0])
+
+                    if patch_uncertainty_callback is not None and mc_samples > 0:
                         patch_uncertainty_callback(
                             record,
                             coords.cpu().numpy(),
@@ -458,9 +417,7 @@ def evaluate_model(
     if not records:
         raise ValueError("Evaluation loader produced no slides.")
 
-    probabilities = [
-        record["probability_tumor"] for record in records
-    ]
+    probabilities = [record["probability_tumor"] for record in records]
     labels = [record["y_true"] for record in records]
 
     loss = binary_cross_entropy_loss(
@@ -473,7 +430,5 @@ def evaluate_model(
         "num_slides": len(records),
         "predictions": records,
         "patch_filter_predictions": patch_filter_predictions,
-        "metrics": binary_metrics(
-            labels, probabilities, threshold=threshold
-        ),
+        "metrics": binary_metrics(labels, probabilities, threshold=threshold),
     }

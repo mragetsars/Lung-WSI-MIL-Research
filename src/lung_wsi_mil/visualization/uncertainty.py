@@ -33,34 +33,22 @@ def _validate_patch_uncertainty(coordinates, mean_probability, variance):
         or not np.issubdtype(coordinates.dtype, np.integer)
         or (coordinates < 0).any()
     ):
-        raise ValueError(
-            "Coordinates must be nonempty nonnegative integer [N,2]."
-        )
+        raise ValueError("Coordinates must be nonempty nonnegative integer [N,2].")
 
     count = len(coordinates)
 
     if mean_probability.shape != (count,) or variance.shape != (count,):
-        raise ValueError(
-            "Patch probabilities and variance must align with coordinates."
-        )
+        raise ValueError("Patch probabilities and variance must align with coordinates.")
 
     if (
         not np.isfinite(mean_probability).all()
         or (mean_probability < 0).any()
         or (mean_probability > 1).any()
     ):
-        raise ValueError(
-            "Mean patch probabilities must be finite and in [0,1]."
-        )
+        raise ValueError("Mean patch probabilities must be finite and in [0,1].")
 
-    if (
-        not np.isfinite(variance).all()
-        or (variance < 0).any()
-        or (variance > 0.25 + 1e-8).any()
-    ):
-        raise ValueError(
-            "Patch probability variance must be finite and in [0,0.25]."
-        )
+    if not np.isfinite(variance).all() or (variance < 0).any() or (variance > 0.25 + 1e-8).any():
+        raise ValueError("Patch probability variance must be finite and in [0,0.25].")
 
     if (variance > mean_probability * (1.0 - mean_probability) + 1e-7).any():
         raise ValueError("Patch variance exceeds its mean-dependent Bernoulli bound.")
@@ -97,17 +85,11 @@ def export_patch_uncertainty(
 
     mc_samples = record.get("mc_samples")
 
-    if (
-        isinstance(mc_samples, bool)
-        or not isinstance(mc_samples, int)
-        or mc_samples <= 0
-    ):
+    if isinstance(mc_samples, bool) or not isinstance(mc_samples, int) or mc_samples <= 0:
         raise ValueError("A positive MC sample count is required.")
 
     if record.get("patch_count") != len(coordinates):
-        raise ValueError(
-            "Patch count does not match uncertainty coordinates."
-        )
+        raise ValueError("Patch count does not match uncertainty coordinates.")
 
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
@@ -169,40 +151,27 @@ def read_patch_uncertainty(path):
 
     slide_ids = {row["slide_id"] for row in rows}
 
-    if len(slide_ids) != 1 or any(
-        row["view"] != "Original" for row in rows
-    ):
+    if len(slide_ids) != 1 or any(row["view"] != "Original" for row in rows):
         raise ValueError("One Original-only slide is required.")
 
     indices = [int(row["patch_index"]) for row in rows]
 
     if indices != list(range(len(rows))):
-        raise ValueError(
-            "Patch indices must be contiguous and preserve source order."
-        )
+        raise ValueError("Patch indices must be contiguous and preserve source order.")
 
     sample_counts = {int(row["mc_samples"]) for row in rows}
 
     if len(sample_counts) != 1 or next(iter(sample_counts)) <= 0:
-        raise ValueError(
-            "MC sample counts must be consistent and positive."
-        )
+        raise ValueError("MC sample counts must be consistent and positive.")
 
     coordinates = np.asarray(
-        [
-            [int(row["x_level0"]), int(row["y_level0"])]
-            for row in rows
-        ],
+        [[int(row["x_level0"]), int(row["y_level0"])] for row in rows],
         dtype=np.int64,
     )
 
-    mean_probability = np.asarray(
-        [float(row["mean_patch_probability"]) for row in rows]
-    )
+    mean_probability = np.asarray([float(row["mean_patch_probability"]) for row in rows])
 
-    variance = np.asarray(
-        [float(row["variance_patch_probability"]) for row in rows]
-    )
+    variance = np.asarray([float(row["variance_patch_probability"]) for row in rows])
 
     coordinates, mean_probability, variance = _validate_patch_uncertainty(
         coordinates, mean_probability, variance
@@ -214,9 +183,7 @@ def read_patch_uncertainty(path):
         metadata = read_json(metadata_path)
 
         if metadata.get("patch_uncertainty_csv_sha256") != hash_file(path):
-            raise ValueError(
-                "Patch uncertainty CSV differs from its exported provenance."
-            )
+            raise ValueError("Patch uncertainty CSV differs from its exported provenance.")
 
     return (
         next(iter(slide_ids)),
@@ -261,15 +228,11 @@ def rasterize_uncertainty(
         len(slide_dimensions) != 2
         or len(size) != 2
         or any(
-            isinstance(value, bool)
-            or not isinstance(value, (int, np.integer))
-            or value <= 0
+            isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value <= 0
             for value in (*slide_dimensions, *size)
         )
     ):
-        raise ValueError(
-            "Slide/output dimensions must be positive integer width/height pairs."
-        )
+        raise ValueError("Slide/output dimensions must be positive integer width/height pairs.")
 
     if (
         isinstance(patch_size_level0, bool)
@@ -282,21 +245,14 @@ def rasterize_uncertainty(
     width, height = map(int, slide_dimensions)
     output_width, output_height = map(int, size)
 
-    if (
-        (coordinates[:, 0] >= width).any()
-        or (coordinates[:, 1] >= height).any()
-    ):
+    if (coordinates[:, 0] >= width).any() or (coordinates[:, 1] >= height).any():
         raise ValueError("A patch origin lies outside the full-slide geometry.")
 
-    scale = np.asarray(
-        [output_width / width, output_height / height]
-    )
+    scale = np.asarray([output_width / width, output_height / height])
 
     start = np.floor(coordinates * scale).astype(np.int64)
 
-    stop = np.ceil(
-        (coordinates + patch_size_level0) * scale
-    ).astype(np.int64)
+    stop = np.ceil((coordinates + patch_size_level0) * scale).astype(np.int64)
 
     stop = np.minimum(
         np.maximum(stop, start + 1),
@@ -364,11 +320,7 @@ def render_uncertainty_from_preprocessing(
 ):
     """Render a patch-aligned MC uncertainty map using source WSI geometry."""
 
-    if (
-        isinstance(max_size, bool)
-        or not isinstance(max_size, int)
-        or not 1 <= max_size <= 4096
-    ):
+    if isinstance(max_size, bool) or not isinstance(max_size, int) or not 1 <= max_size <= 4096:
         raise ValueError("max_size must be an integer in [1,4096].")
 
     if (
@@ -384,8 +336,8 @@ def render_uncertainty_from_preprocessing(
         (uncertainty_csv, preprocessing, output),
     )
 
-    slide, coordinates, mean_probability, variance, mc_samples = (
-        read_patch_uncertainty(uncertainty_csv)
+    slide, coordinates, mean_probability, variance, mc_samples = read_patch_uncertainty(
+        uncertainty_csv
     )
 
     payload = read_json(preprocessing / "result.json")
@@ -397,10 +349,7 @@ def render_uncertainty_from_preprocessing(
     dimensions = tuple(result["slide_info"]["dimensions"])
 
     if len(dimensions) != 2 or any(
-        isinstance(value, bool)
-        or not isinstance(value, int)
-        or value <= 0
-        for value in dimensions
+        isinstance(value, bool) or not isinstance(value, int) or value <= 0 for value in dimensions
     ):
         raise ValueError("Preprocessing slide dimensions must be positive integers.")
 
@@ -416,16 +365,11 @@ def render_uncertainty_from_preprocessing(
         or not np.array_equal(source_coordinates, coordinates)
         or result["valid_patch_count"] != len(variance)
     ):
-        raise ValueError(
-            "Uncertainty coordinates/order differ from preprocessing source."
-        )
+        raise ValueError("Uncertainty coordinates/order differ from preprocessing source.")
 
     scale = min(1.0, max_size / max(dimensions))
 
-    size = tuple(
-        max(1, int(round(value * scale)))
-        for value in dimensions
-    )
+    size = tuple(max(1, int(round(value * scale))) for value in dimensions)
 
     thumbnail = None
     thumbnail_path = None
@@ -433,28 +377,21 @@ def render_uncertainty_from_preprocessing(
     qc = payload.get("files", {}).get("qc")
 
     if qc and qc.get("thumbnail"):
-        thumbnail_path = (
-            preprocessing / qc["thumbnail"]
-        ).resolve()
+        thumbnail_path = (preprocessing / qc["thumbnail"]).resolve()
 
         if (
             not thumbnail_path.is_relative_to(preprocessing.resolve())
             or not thumbnail_path.is_file()
         ):
             raise ValueError(
-                "Recorded preprocessing thumbnail is unavailable "
-                "or outside its source folder."
+                "Recorded preprocessing thumbnail is unavailable or outside its source folder."
             )
 
         with Image.open(thumbnail_path) as image:
             expected_ratio = dimensions[0] / dimensions[1]
 
-            if abs(
-                image.width - image.height * expected_ratio
-            ) > max(2, image.width * 0.01):
-                raise ValueError(
-                    "Thumbnail aspect ratio conflicts with full-slide geometry."
-                )
+            if abs(image.width - image.height * expected_ratio) > max(2, image.width * 0.01):
+                raise ValueError("Thumbnail aspect ratio conflicts with full-slide geometry.")
 
             thumbnail = image.convert("RGB").resize(
                 size,
@@ -488,9 +425,7 @@ def render_uncertainty_from_preprocessing(
         1.0,
     )
 
-    rgba = (
-        colormaps["magma"](normalized) * 255
-    ).round().astype(np.uint8)
+    rgba = (colormaps["magma"](normalized) * 255).round().astype(np.uint8)
 
     observed = coverage > 0
 
@@ -500,13 +435,9 @@ def render_uncertainty_from_preprocessing(
         0,
     ).astype(np.uint8)
 
-    Image.fromarray(rgba).save(
-        output / "uncertainty_heatmap.png"
-    )
+    Image.fromarray(rgba).save(output / "uncertainty_heatmap.png")
 
-    Image.fromarray(
-        observed.astype(np.uint8) * 255
-    ).save(output / "coverage.png")
+    Image.fromarray(observed.astype(np.uint8) * 255).save(output / "coverage.png")
 
     overlay = None
 
@@ -531,9 +462,7 @@ def render_uncertainty_from_preprocessing(
         layout="constrained",
     )
 
-    axes = np.atleast_1d(
-        figure.subplots(1, 3 if thumbnail else 2)
-    )
+    axes = np.atleast_1d(figure.subplots(1, 3 if thumbnail else 2))
 
     extent = (
         0,
@@ -586,9 +515,7 @@ def render_uncertainty_from_preprocessing(
         label="Patch probability variance · MC Dropout",
     )
 
-    colorbar.set_ticks(
-        [0, 0.05, 0.10, 0.15, 0.20, 0.25]
-    )
+    colorbar.set_ticks([0, 0.05, 0.10, 0.15, 0.20, 0.25])
 
     colorbar.ax.tick_params(labelcolor=MUTED)
     colorbar.ax.yaxis.label.set_color(MUTED)
@@ -619,24 +546,15 @@ def render_uncertainty_from_preprocessing(
         "display_vmax": 0.25,
         "display_colormap": "magma",
         "unsampled_regions": (
-            "NaN in numeric map and transparent in heatmap; "
-            "no extrapolation or smoothing."
+            "NaN in numeric map and transparent in heatmap; no extrapolation or smoothing."
         ),
         "overlapping_footprints": "Arithmetic mean of patch variances.",
         "overlay_generated": overlay is not None,
         "alpha": alpha,
         "source_uncertainty_sha256": hash_file(uncertainty_csv),
-        "source_preprocessing_sha256": hash_file(
-            preprocessing / "result.json"
-        ),
-        "source_coordinates_sha256": hash_file(
-            preprocessing / "coordinates.npy"
-        ),
-        "source_thumbnail_sha256": (
-            hash_file(thumbnail_path)
-            if thumbnail_path
-            else None
-        ),
+        "source_preprocessing_sha256": hash_file(preprocessing / "result.json"),
+        "source_coordinates_sha256": hash_file(preprocessing / "coordinates.npy"),
+        "source_thumbnail_sha256": (hash_file(thumbnail_path) if thumbnail_path else None),
         "interpretation": (
             "Patch-level MC Dropout predictive variance. "
             "Not a tumor segmentation or clinical diagnosis."

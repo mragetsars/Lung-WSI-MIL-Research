@@ -49,7 +49,7 @@ class AMILContractTests(unittest.TestCase):
         self.assertEqual(self.model.input_dim, 1024)
         self.assertEqual(self.model.attention_dim, 128)
         self.assertEqual(self.model.threshold, 0.5)
-        self.assertEqual(defaults['dropout_rate'].default, 0.0)
+        self.assertEqual(defaults["dropout_rate"].default, 0.0)
         self.assertEqual(self.model.dropout_rate, 0.0)
         self.assertIsInstance(self.model.attention_hidden[2], nn.Dropout)
         self.assertIsInstance(self.model.patch_dropout, nn.Dropout)
@@ -141,11 +141,9 @@ class AMILContractTests(unittest.TestCase):
         original_output = self.model(x)
         self.assertEqual(len(original_output), 3)
 
-        probability, prediction, attention, patch_probabilities = (
-            self.model(
-                x,
-                return_patch_probabilities=True,
-            )
+        probability, prediction, attention, patch_probabilities = self.model(
+            x,
+            return_patch_probabilities=True,
         )
 
         self.assertEqual(tuple(probability.shape), (1, 1))
@@ -154,9 +152,7 @@ class AMILContractTests(unittest.TestCase):
         self.assertEqual(tuple(patch_probabilities.shape), (1, 17))
 
         self.assertTrue(torch.isfinite(patch_probabilities).all())
-        self.assertTrue(
-            ((patch_probabilities >= 0) & (patch_probabilities <= 1)).all()
-        )
+        self.assertTrue(((patch_probabilities >= 0) & (patch_probabilities <= 1)).all())
 
         classifier = self.model.classifier[0]
         patch_logits = F.linear(
@@ -165,13 +161,9 @@ class AMILContractTests(unittest.TestCase):
             classifier.bias,
         )
 
-        expected_patch_probabilities = torch.sigmoid(
-            patch_logits
-        ).transpose(1, 0)
+        expected_patch_probabilities = torch.sigmoid(patch_logits).transpose(1, 0)
 
-        expected_slide_probability = torch.sigmoid(
-            attention @ patch_logits
-        )
+        expected_slide_probability = torch.sigmoid(attention @ patch_logits)
 
         torch.testing.assert_close(
             patch_probabilities,

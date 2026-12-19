@@ -19,13 +19,9 @@ def test_calibration_matches_manual_arithmetic():
     assert report["brier_score"] == pytest.approx(0.415)
     assert report["ece"] == pytest.approx(0.45)
 
-    assert sum(
-        row["count"] for row in report["bins"]
-    ) == 4
+    assert sum(row["count"] for row in report["bins"]) == 4
 
-    assert sum(
-        row["ece_contribution"] for row in report["bins"]
-    ) == pytest.approx(report["ece"])
+    assert sum(row["ece_contribution"] for row in report["bins"]) == pytest.approx(report["ece"])
 
 
 def test_tumor_probability_and_top_label_ece_are_distinct():
@@ -52,18 +48,11 @@ def test_bin_boundaries_and_empty_bins():
         n_bins=4,
     )
 
-    assert [
-        row["count"] for row in report["bins"]
-    ] == [1, 1, 1, 2]
+    assert [row["count"] for row in report["bins"]] == [1, 1, 1, 2]
 
-    empty_report = calibration_report(
-        [0, 1], [0.5, 0.5]
-    )
+    empty_report = calibration_report([0, 1], [0.5, 0.5])
 
-    empty_bins = [
-        row for row in empty_report["bins"]
-        if row["count"] == 0
-    ]
+    empty_bins = [row for row in empty_report["bins"] if row["count"] == 0]
 
     assert len(empty_bins) == 9
 
@@ -73,14 +62,10 @@ def test_bin_boundaries_and_empty_bins():
         assert row["ece_contribution"] == 0
 
 
-@pytest.mark.parametrize(
-    "n_bins", [0, -1, True, 1.5]
-)
+@pytest.mark.parametrize("n_bins", [0, -1, True, 1.5])
 def test_invalid_bin_counts_are_rejected(n_bins):
     with pytest.raises(ValueError, match="n_bins"):
-        calibration_report(
-            [0, 1], [0.2, 0.8], n_bins=n_bins
-        )
+        calibration_report([0, 1], [0.2, 0.8], n_bins=n_bins)
 
 
 @pytest.mark.parametrize(
@@ -92,9 +77,7 @@ def test_invalid_bin_counts_are_rejected(n_bins):
         ([0], [1.01]),
     ],
 )
-def test_invalid_calibration_inputs_are_rejected(
-    labels, probabilities
-):
+def test_invalid_calibration_inputs_are_rejected(labels, probabilities):
     with pytest.raises(ValueError):
         calibration_report(labels, probabilities)
 
