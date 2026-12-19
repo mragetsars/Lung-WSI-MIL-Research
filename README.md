@@ -92,16 +92,20 @@ The model returns tumor probability, class and attention per condition, plus cha
 
 ### Example predictions
 
-These two slides come from the same held-out split (seed 2) in all three model guides. The outline marks the highest-weight patch, shown at right. Yellow marks the largest attention weight within each slide. Attention describes patch weighting and does not delineate tumor tissue.
+**Can X keep the right label when the image changes?** Both models correctly classified the two original slides. Each arrow shows the whole-slide tumor probability before and after the same change to the input. The outline locates the patch shown at 5×.
 
-| Reference | Whole slide | Patch attention | Top patch at 5× | Model X output |
-| --- | :---: | :---: | :---: | --- |
-| **Tumor**<br>59 patches | <img src="docs/examples/tumor-slide.png" width="175" alt="Tumor slide with the highest-weight patch outlined"> | <img src="docs/examples/tumor-map.png" width="175" alt="Model X attention over 59 patches"> | <img src="docs/examples/tumor-patch.png" width="175" alt="Original 512 by 512 patch with the largest weight"> | **Tumor**<br>P(Tumor) 99.17%<br>JPEG Q30 → 97.69% |
-| **Normal**<br>71 patches | <img src="docs/examples/normal-slide.png" width="175" alt="Normal slide with the highest-weight patch outlined"> | <img src="docs/examples/normal-map.png" width="175" alt="Model X attention over 71 patches"> | <img src="docs/examples/normal-patch.png" width="175" alt="Original 512 by 512 patch with the largest weight"> | **Normal**<br>P(Tumor) 9.21%<br>JPEG Q30 → 73.00% |
+| Reference | Whole slide | Original patch | Altered patch | Model A | Model X |
+| --- | :---: | :---: | :---: | --- | --- |
+| **Tumor**<br>24 patches | <img src="docs/examples/tumor-slide.png" width="135" alt="Tumor slide with the top patch outlined"> | <img src="docs/examples/tumor-patch.png" width="135" alt="Original patch from the tumor slide"> | <img src="docs/examples/tumor-stain-3.png" width="135" alt="Same patch after H&E shift"><br>H&E shift | 94.81% → **10.58%**<br>Normal · wrong | 99.19% → **94.71%**<br>Tumor · correct |
+| **Normal**<br>60 patches | <img src="docs/examples/normal-slide.png" width="135" alt="Normal slide with the top patch outlined"> | <img src="docs/examples/normal-patch.png" width="135" alt="Original patch from the normal slide"> | <img src="docs/examples/normal-defocus-3.png" width="135" alt="Same patch after local blur"><br>Local blur | 5.15% → **89.77%**<br>Tumor · wrong | 4.93% → **7.07%**<br>Normal · correct |
 
-The images show the original inputs. At JPEG quality 30, the tumor prediction remains **Tumor**, while the normal slide crosses the 50% threshold and becomes a **false positive**. The JPEG values are tumor probabilities after compression.
+After the stain change, A missed the tumor. With local blur, A flagged normal tissue as tumor. X stayed on the correct side of 50% in both cases. Each row below starts from the original slide, so the effects do not accumulate.
 
-[Inspect the examples and source slides](docs/examples/README.md) · [All test splits](docs/results/test.csv)
+![Slide probabilities for A and X on original images and after stain shift, blur, JPEG compression and noise](docs/examples/paired.svg)
+
+We selected these examples after reviewing the predictions. Of 699 test observations, **646** were originally correct for both models. With severe stain change, **68** stayed correct only for X and **7** only for A. With severe blur the counts were **32** and **4**. Results were much closer under severe noise (31 and 27).
+
+[Inspect the examples and source slides](docs/examples/README.md) · [Paired counts](docs/examples/paired.csv) · [All test splits](docs/results/test.csv)
 
 ## Comparison with Model A
 

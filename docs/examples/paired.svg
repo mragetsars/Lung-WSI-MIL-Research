@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 385" role="img" aria-labelledby="title description">
+<title id="title">Models A and X under four severe perturbations</title>
+<desc id="description">A uses diamonds and X uses circles. Each pair represents the same slide and perturbation.</desc>
+<style>
+text {font: 16px sans-serif;fill:#222; font-variant-numeric: tabular-nums}
+.head {font-weight:bold}
+line {stroke:#888;stroke-opacity:0.33}
+.threshold {stroke:#888;stroke-opacity:1;stroke-dasharray:5 4}
+path {fill:#555}
+circle {fill:#1f77b4}
+@media (prefers-color-scheme: dark) {text {fill:#eee} path {fill:#ccc} circle {fill:#75b9e6}}
+</style>
+<text x="470" y="23" text-anchor="middle" class="head">Models A and X under four severe perturbations</text>
+<text x="235" y="60" text-anchor="middle" class="head">Tumor slide</text>
+<line x1="104.0" y1="94" x2="104.0" y2="335" class=""/>
+<text x="104.0" y="86" text-anchor="middle" class="">0%</text>
+<line x1="173.5" y1="94" x2="173.5" y2="335" class=""/>
+<text x="173.5" y="86" text-anchor="middle" class="">25%</text>
+<line x1="243.0" y1="94" x2="243.0" y2="335" class="threshold"/>
+<text x="243.0" y="86" text-anchor="middle" class="">50%</text>
+<line x1="312.5" y1="94" x2="312.5" y2="335" class=""/>
+<text x="312.5" y="86" text-anchor="middle" class="">75%</text>
+<line x1="382.0" y1="94" x2="382.0" y2="335" class=""/>
+<text x="382.0" y="86" text-anchor="middle" class="">100%</text>
+<path d="M394.00 48l7 7-7 7-7-7Z"/>
+<text x="411" y="60" text-anchor="middle" class="">A</text>
+<circle cx="437.00" cy="55" r="6"/>
+<text x="454" y="60" text-anchor="middle" class="">X</text>
+<text x="91" y="122" text-anchor="end" class="">Original</text>
+<line x1="104" y1="117" x2="382" y2="117"/>
+<path d="M367.57 102l7 7-7 7-7-7Z"/>
+<text x="459" y="114" text-anchor="end" class="">94.81%</text>
+<circle cx="379.75" cy="126" r="6"/>
+<text x="459" y="131" text-anchor="end" class="">99.19%</text>
+<text x="91" y="171" text-anchor="end" class="">H&amp;E shift</text>
+<line x1="104" y1="166" x2="382" y2="166"/>
+<path d="M133.42 151l7 7-7 7-7-7Z"/>
+<text x="459" y="163" text-anchor="end" class="">10.58%</text>
+<circle cx="367.28" cy="175" r="6"/>
+<text x="459" y="180" text-anchor="end" class="">94.71%</text>
+<text x="91" y="220" text-anchor="end" class="">Blur</text>
+<line x1="104" y1="215" x2="382" y2="215"/>
+<path d="M368.99 200l7 7-7 7-7-7Z"/>
+<text x="459" y="212" text-anchor="end" class="">95.32%</text>
+<circle cx="379.23" cy="224" r="6"/>
+<text x="459" y="229" text-anchor="end" class="">99.00%</text>
+<text x="91" y="269" text-anchor="end" class="">JPEG</text>
+<line x1="104" y1="264" x2="382" y2="264"/>
+<path d="M381.33 249l7 7-7 7-7-7Z"/>
+<text x="459" y="261" text-anchor="end" class="">99.76%</text>
+<circle cx="381.24" cy="273" r="6"/>
+<text x="459" y="278" text-anchor="end" class="">99.72%</text>
+<text x="91" y="318" text-anchor="end" class="">Noise</text>
+<line x1="104" y1="313" x2="382" y2="313"/>
+<path d="M374.97 298l7 7-7 7-7-7Z"/>
+<text x="459" y="310" text-anchor="end" class="">97.47%</text>
+<circle cx="379.28" cy="322" r="6"/>
+<text x="459" y="327" text-anchor="end" class="">99.02%</text>
+<text x="705" y="60" text-anchor="middle" class="head">Normal slide</text>
+<line x1="574.0" y1="94" x2="574.0" y2="335" class=""/>
+<text x="574.0" y="86" text-anchor="middle" class="">0%</text>
+<line x1="643.5" y1="94" x2="643.5" y2="335" class=""/>
+<text x="643.5" y="86" text-anchor="middle" class="">25%</text>
+<line x1="713.0" y1="94" x2="713.0" y2="335" class="threshold"/>
+<text x="713.0" y="86" text-anchor="middle" class="">50%</text>
+<line x1="782.5" y1="94" x2="782.5" y2="335" class=""/>
+<text x="782.5" y="86" text-anchor="middle" class="">75%</text>
+<line x1="852.0" y1="94" x2="852.0" y2="335" class=""/>
+<text x="852.0" y="86" text-anchor="middle" class="">100%</text>
+<path d="M864.00 48l7 7-7 7-7-7Z"/>
+<text x="881" y="60" text-anchor="middle" class="">A</text>
+<circle cx="907.00" cy="55" r="6"/>
+<text x="924" y="60" text-anchor="middle" class="">X</text>
+<text x="561" y="122" text-anchor="end" class="">Original</text>
+<line x1="574" y1="117" x2="852" y2="117"/>
+<path d="M588.32 102l7 7-7 7-7-7Z"/>
+<text x="929" y="114" text-anchor="end" class="">5.15%</text>
+<circle cx="587.71" cy="126" r="6"/>
+<text x="929" y="131" text-anchor="end" class="">4.93%</text>
+<text x="561" y="171" text-anchor="end" class="">H&amp;E shift</text>
+<line x1="574" y1="166" x2="852" y2="166"/>
+<path d="M789.15 151l7 7-7 7-7-7Z"/>
+<text x="929" y="163" text-anchor="end" class="">77.39%</text>
+<circle cx="595.06" cy="175" r="6"/>
+<text x="929" y="180" text-anchor="end" class="">7.58%</text>
+<text x="561" y="220" text-anchor="end" class="">Blur</text>
+<line x1="574" y1="215" x2="852" y2="215"/>
+<path d="M823.56 200l7 7-7 7-7-7Z"/>
+<text x="929" y="212" text-anchor="end" class="">89.77%</text>
+<circle cx="593.67" cy="224" r="6"/>
+<text x="929" y="229" text-anchor="end" class="">7.07%</text>
+<text x="561" y="269" text-anchor="end" class="">JPEG</text>
+<line x1="574" y1="264" x2="852" y2="264"/>
+<path d="M850.61 249l7 7-7 7-7-7Z"/>
+<text x="929" y="261" text-anchor="end" class="">99.50%</text>
+<circle cx="606.24" cy="273" r="6"/>
+<text x="929" y="278" text-anchor="end" class="">11.60%</text>
+<text x="561" y="318" text-anchor="end" class="">Noise</text>
+<line x1="574" y1="313" x2="852" y2="313"/>
+<path d="M797.47 298l7 7-7 7-7-7Z"/>
+<text x="929" y="310" text-anchor="end" class="">80.38%</text>
+<circle cx="623.95" cy="322" r="6"/>
+<text x="929" y="327" text-anchor="end" class="">17.97%</text>
+<text x="470" y="372" text-anchor="middle" class="">Tumor probability   •   Dashed line at the 50% classification threshold</text>
+</svg>
