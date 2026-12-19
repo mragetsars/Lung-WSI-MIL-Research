@@ -63,7 +63,8 @@ and compatibility launchers belong under `scripts/`. Update callers, doc links,
 entry points and provenance code inputs when moving code. Add tests for changed
 behavior and keep the public HDF5/Dataset/collate/AMIL contracts explicit.
 
-Keep raw WSIs, model weights, caches, virtual environments and generated outputs
-outside version control. Do not normalize or edit frozen `metadata/source/`
+Keep raw WSIs, model weights, caches, virtual environments and individual
+predictions outside version control. Curated aggregate research tables, training
+curves and provenance belong in dated reports under `docs/results/`. Do not normalize or edit frozen `metadata/source/`
 bytes. Preserve dated reports and reference splits; new results need a new run
 identity. Never turn a missing-data skip into a real-data PASS.

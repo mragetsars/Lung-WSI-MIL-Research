@@ -1,65 +1,47 @@
-# Model Y: uncertainty-aware AMIL research protocol
+# Model Y — Calibrated MC Dropout protocol
 
-This is a research software extension, not a clinically validated diagnostic device.
-All final metrics use one Original view per slide, with patient-grouped splits.
-Use matched preprocessing, features, training-view policy, split seeds and
-classification threshold when comparing separately trained baseline and Model Y.
-The frozen selected checkpoint is also evaluated deterministically and with MC
-Dropout, isolating the inference-mode contrast from the retraining contrast.
+[Results and referral analysis](../results/2026-12-15/README.md) · [Training settings](../../configs/model-y.json) · [Ensemble implementation](../../src/lung_wsi_mil/workflows/calibrated_ensemble.py)
 
-## Outputs and interpretation
+This branch uses one calibrated five-fold AMIL ensemble for each outer split. The base trainer fits 25 heads on the Original view with dropout 0.25. It selects a checkpoint for each fold using validation AUROC and loss. A forward pass with dropout disabled supplies a matched control.
 
-- `predictions.csv`: slide-level mean tumor probability, population variance,
-  predictive entropy (natural logarithm), classification, and inference time.
-- `mc_passes_validation.csv`, `mc_passes_test.csv`: every slide-level sampled
-  probability, pass index and cumulative synchronized pass time. Raw patch
-  probability tensors are not persisted for every pass; per-patch means and
-  population variances are exported instead, with original coordinates.
-- `mc_sensitivity_*.json/csv`: nested prefixes at 5, 10, 20 and configured T
-  when available. They are descriptive and correlated, not independent runs.
-  The full T was fixed before test; do not select T using held-out results.
-  Prefix timings omit final stacking/reduction. The main runtime includes the
-  model forward and MC patch diagnostics, not feature extraction or rendering.
-- `uncertainty_policy.json`: per-seed thresholds from selected-fold validation
-  at 80% target coverage, with tied scores accepted together. The same threshold
-  may produce different coverage on held-out slides. No test tuning.
-- `patch_filter_policy.json`: exploratory pooled validation-patch variance cutoff
-  targeting 80% retained patches, with the validation export checksums. Large
-  bags contribute more patches. Retain all patches at or below the cutoff;
-  empty bags are referred, with no manufactured probability.
-- `patch_filter_report.json`: deterministic re-inference of the filtered bag,
-  a reproducible single random subset of the same size, and the unfiltered
-  deterministic checkpoint on identical nonempty slides. Also report full-cohort
-  unfiltered performance, slide coverage, and patch retention separately.
-  This is an exploratory ablation, not evidence that the removed patches were
-  artifacts; the random control is one seeded draw, not a random-subset ensemble.
-- `patient_bootstrap.json`: patient-cluster percentile 95% CIs, preserving all
-  slides from resampled patients. CIs are conditional on model/checkpoint/policy;
-  undefined resamples are counted separately for each metric. No refitting or
-  pooled independent-cohort inference across repeated seeds. Small patient
-  counts/low valid-resample counts limit interpretation.
-- `uncertainty_distribution.*`: correct vs incorrect slide prediction groups.
-- `inference_comparison.json`: same-checkpoint deterministic vs MC metrics and
-  runtime; deterministic entropy policy fitted before any test pass.
-- `test/research_comparison.csv`: flat seed/mode performance table, not a pooled
-  independent cohort. The separately trained baseline is still required.
-- `uncertainty_maps/<slide>/comparison.png/.svg`: matched source thumbnail,
-  attention percentile and patch MC variance; their coverage arrays must match.
-  Patch-level probabilities are weakly supervised scores from the shared slide
-  classifier, not calibrated tumor-localization labels. Unsampled regions are
-  unknown. High uncertainty is a candidate for review, not confirmed artifact.
+## Train and evaluate
 
-## Gates before scientific claims
+Install the [project environment](../../README.md#setup--usage) and choose a new external output path. Use the same frozen inventory, splits and 1,024-dimensional feature cache as the paired baseline.
 
-1. Run all software tests and verify the actual 14-WSI/42-bag pilot with official
-   feature/geometry provenance. CPU tests alone do not validate CUDA/MPS.
-2. Lock model variants, dropout rate, T and thresholds/hyperparameter selection
-   protocol using training/validation, never test. Use a fresh experiment output
-   directory because source/config hashes prevent reuse of stale runs.
-3. Run paired baseline/Model Y on identical split seeds and preprocessing;
-   if augmentation differs, treat it as a separate factor, not a pure MC effect.
-4. Review matched attention/variance maps and patch-filter ablation on real WSIs.
-   Report coverage, risk, performance, calibration, runtime and limitations,
-   including single-class or empty groups. No guaranteed AUROC improvement.
-5. Integrate with Model Z only after comparison and acceptance; do not describe
-   the synthetic smoke tests as scientific findings or clinical validation.
+```bash
+lung-wsi-model-y --features /data/full-kimianet.h5 \
+  --device cuda --output /runs/model-y
+```
+
+The command writes the training stage to `/runs/model-y-training` and the final ensemble to `/runs/model-y`. To score an existing training directory produced by this checkout, supply its path directly and choose a new destination.
+
+```bash
+lung-wsi-model-y --training /runs/model-y-training --output /runs/recalibrated
+```
+
+## Archived weights
+
+The archived December 13 training directory binds the exact module hashes in `567a5d0`. The December 15 ensemble workflow at `390edd0` shares those modules. Subsequent formatting changed their byte hashes. To repeat the archived scoring run, use this isolated checkout with the matching study runtime and authorized inputs. Leave the existing run directories intact.
+
+```bash
+git worktree add --detach ../mil-y-replay 390edd094a30e0e0ad0fef799ebd569ff3a897fa
+cd ../mil-y-replay
+PYTHONPATH=src python -m lung_wsi_mil.workflows.calibrated_ensemble \
+  --run-dir /runs/archived-training --output /runs/new-evaluation
+```
+
+## Freeze before test
+
+1. Generate 30 dropout draws per validation slide from its held-out fold. Verify that every development slide appears once and that test patients are absent.
+2. Fit a positive-slope sigmoid on clipped log odds of MC means. Penalize the squared distance to unit slope and zero bias with coefficient 0.0025.
+3. Fit entropy cutoffs separately for deterministic, uncalibrated MC and calibrated probabilities, targeting 70%, 80% and 90% coverage. Accept ties at the cutoff. Freeze all splits before scoring the test sets.
+4. Average 150 stochastic probabilities per test observation. Apply the corresponding calibration map, classify at 0.5 and apply the frozen entropy thresholds. Report observed coverage with risk.
+
+## Outputs
+
+- `protocol.json` binds source, parent training fingerprint and settings. `complete.json` seals the results.
+- Each seed includes `policy.json`, `validation.csv`, `passes.npz`, risk curves and patch diagnostics. Raw variances use the probability scale before calibration.
+- `predictions.csv` and `metrics.csv` retain the original output keys mapped in [provenance](../results/2026-12-15/provenance.json). Read the current model column using `runs.Y.recorded_output_key`.
+- The head-level test command is a separate diagnostic. Use the branch command for the calibrated results. Attention and probability maps describe model behavior without lesion-level reference labels.
+
+The design draws on [MC Dropout](https://proceedings.mlr.press/v48/gal16.html), [deep ensembles](https://papers.nips.cc/paper_files/paper/2017/hash/9ef2ed4b7fd2c810847ffa5fa85bce38-Abstract.html), [probability calibration](https://proceedings.mlr.press/v70/guo17a.html) and [referral in digital pathology](https://pmc.ncbi.nlm.nih.gov/articles/PMC9630455/). Training patients overlap between fold members. Prior test results informed this analysis, and independent calibration remains a priority.
