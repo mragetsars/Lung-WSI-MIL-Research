@@ -1,6 +1,6 @@
 # Model A — Final experiment
 
-[Model overview](../../README.md) · [Study protocol](../research/protocol.md) · [Reproduction](../workflows/pipeline.md)
+[Model overview](../../README.md) · [Example predictions](../examples/README.md) · [Study protocol](../research/protocol.md) · [Reproduction](../workflows/pipeline.md)
 
 ## Study design
 

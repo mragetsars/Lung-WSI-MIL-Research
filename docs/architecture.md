@@ -16,4 +16,4 @@ The [entry point](../src/lung_wsi_mil/workflows/model_a.py) loads [the training 
 
 The output contains `training/seed_*/fold_*/` with histories and checkpoints, `training/seed_*/selection.json` with the selected fold and `test/seed_*/` with predictions, metrics, patient bootstrap intervals, curves and attention. `test/summary.json` aggregates the five held-out splits.
 
-The [protocol](research/protocol.md) specifies how validation determines the test procedure. The [results](results/README.md) publish only aggregates and file identities. Source, data, configuration and runtime fingerprints protect training reuse. The [workspace guide](development/workspace.md) describes the storage layout.
+The [protocol](research/protocol.md) specifies how validation determines the test procedure. The [results](results/README.md) summarize the full evaluation. [Two open-access examples](examples/README.md) illustrate slide-level decisions and attention. Source, data, configuration and runtime fingerprints protect training reuse. The [workspace guide](development/workspace.md) describes the storage layout.
