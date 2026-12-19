@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 339" role="img" aria-labelledby="title desc">
+<title id="title">Clean test AUROC by split</title>
+<desc id="desc">Higher values are better. Numbers on the right give the AUROC for each marker.</desc>
+<style>
+text {font: 17px sans-serif; fill: #222; font-variant-numeric: tabular-nums}
+.header {font-weight: bold}
+line {stroke: #888; stroke-opacity: 0.45}
+circle {fill: #1f77b4}
+path {fill: #555}
+@media (prefers-color-scheme: dark) {text {fill: #eee} circle {fill: #75b9e6} path {fill: #ccc}}
+</style>
+<text x="46.0" y="35" text-anchor="middle" class="header">Seed</text>
+<text x="373.0" y="35" text-anchor="middle" class="header">Clean test AUROC</text>
+<line x1="106.0" x2="106.0" y1="56" y2="292"/>
+<text x="106.0" y="321" text-anchor="middle" class="">0.94</text>
+<line x1="195.0" x2="195.0" y1="56" y2="292"/>
+<text x="195.0" y="321" text-anchor="middle" class="">0.95</text>
+<line x1="284.0" x2="284.0" y1="56" y2="292"/>
+<text x="284.0" y="321" text-anchor="middle" class="">0.96</text>
+<line x1="373.0" x2="373.0" y1="56" y2="292"/>
+<text x="373.0" y="321" text-anchor="middle" class="">0.97</text>
+<line x1="462.0" x2="462.0" y1="56" y2="292"/>
+<text x="462.0" y="321" text-anchor="middle" class="">0.98</text>
+<line x1="551.0" x2="551.0" y1="56" y2="292"/>
+<text x="551.0" y="321" text-anchor="middle" class="">0.99</text>
+<line x1="640.0" x2="640.0" y1="56" y2="292"/>
+<text x="640.0" y="321" text-anchor="middle" class="">1.00</text>
+<path d="M700.00 22l7 7-7 7-7-7Z"/>
+<text x="725.0" y="35" text-anchor="middle" class="header">A</text>
+<text x="46.0" y="94" text-anchor="middle" class="">2</text>
+<line x1="106" x2="640" y1="88" y2="88"/>
+<path d="M514.65 81l7 7-7 7-7-7Z"/>
+<text x="725.0" y="94" text-anchor="middle" class="">0.9859</text>
+<text x="46.0" y="137" text-anchor="middle" class="">3</text>
+<line x1="106" x2="640" y1="131" y2="131"/>
+<path d="M499.96 124l7 7-7 7-7-7Z"/>
+<text x="725.0" y="137" text-anchor="middle" class="">0.9843</text>
+<text x="46.0" y="180" text-anchor="middle" class="">5</text>
+<line x1="106" x2="640" y1="174" y2="174"/>
+<path d="M475.50 167l7 7-7 7-7-7Z"/>
+<text x="725.0" y="180" text-anchor="middle" class="">0.9815</text>
+<text x="46.0" y="223" text-anchor="middle" class="">7</text>
+<line x1="106" x2="640" y1="217" y2="217"/>
+<path d="M512.86 210l7 7-7 7-7-7Z"/>
+<text x="725.0" y="223" text-anchor="middle" class="">0.9857</text>
+<text x="46.0" y="266" text-anchor="middle" class="">11</text>
+<line x1="106" x2="640" y1="260" y2="260"/>
+<path d="M233.14 253l7 7-7 7-7-7Z"/>
+<text x="725.0" y="266" text-anchor="middle" class="">0.9543</text>
+</svg>

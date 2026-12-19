@@ -1,8 +1,6 @@
 # Dataset audit
 
-Based on `main` at `6f18b2ecd4822416fbfc79f31f56812f35c10a4f`.
-The audit brief's full-image Definition of Done remains open. No raw WSI is
-included, downloaded or changed by this branch.
+This audit describes the frozen inventory at `6f18b2ecd4822416fbfc79f31f56812f35c10a4f`. The [study](../research/protocol.md) used the verified full-cohort feature cache. The inventory audit and image-level checks below have a narrower scope.
 
 ## Verified delivery state
 
@@ -166,6 +164,4 @@ To refresh the image audit, run full local mode on all 694 source files,
 review missing/partial/extra/duplicate/integrity/metadata problems, and record
 exclusions with the team. Review regenerated reports before committing them.
 Even a complete probe+MD5 pass is not exhaustive pixel or histology QC. Fresh
-verification of real WSIs requires the external files. Historical full-cohort
-and pilot evidence is described separately in the dated results. Remote
-publication of this reorganized checkout remains with the user.
+verification of real WSIs requires the external files.

@@ -1,46 +1,20 @@
-# Documentation
+# Model A documentation
 
-## Design and development
+| Question | Guide |
+| --- | --- |
+| What does the model do? | [Overview](../README.md) and [architecture](architecture.md) |
+| What data does it use? | [Dataset audit](data/dataset-audit.md), [preprocessing](workflows/preprocessing.md) and [patch storage](data/augmentation.md) |
+| How are training and testing separated? | [Study protocol](research/protocol.md) |
+| How do I reproduce the experiment? | [Run the pipeline](workflows/pipeline.md) and [verify it](workflows/experiments.md) |
+| Where are the scores and files? | [Final report](results/README.md), [tables](results/summary.csv) and [provenance](results/provenance.json) |
 
-- [Architecture and data contracts](architecture.md)
-- [Workspace and external data](development/workspace.md)
-- [Contributor ownership and attribution](development/ownership.md)
-- [Pipeline stages and Git history](development/pipeline-history.md)
-- [History rewrite, backup, and remote migration](development/git-history.md)
-- [Contribution workflow](../CONTRIBUTING.md)
-- [Organization review](development/organization-review.md)
+## Implementation guides
 
-## Data and execution
+- [Full dataset preparation](workflows/full-dataset.md) and [feature extraction](workflows/amil-validation.md)
+- [Batch training API](workflows/training.md) and [optional fold export utility](workflows/all-fold-delivery.md)
+- [Preprocessing smoke test](workflows/pilot14.md) for checking a small input fixture
 
-- [One-command pipeline and external Data layout](workflows/pipeline.md)
-- [Dataset audit and provenance](data/dataset-audit.md)
-- [Patch augmentation](data/augmentation.md)
-- [Preprocessing](workflows/preprocessing.md)
-- [Frozen 14-slide pilot](workflows/pilot14.md)
-- [Full-cohort processing](workflows/full-dataset.md)
-- [KimiaNet / AMIL real-data acceptance](workflows/amil-validation.md)
-- [Batch and epoch training](workflows/training.md)
-- [Complete 5×5 experiment and heatmaps](workflows/experiments.md)
-- [AMIL-NoAug baseline and reproduction commands](research/amil-noaug-baseline.md)
-- [Roadmap implementation status](development/roadmap-completion.md)
+## Development
 
-## Recorded results
-
-- [December 2026 · Model A study and evidence tables](results/2026-12-15/README.md)
-- [Model A execution guide](research/amil-noaug-baseline.md)
-- [Cross-model comparison](https://github.com/mragetsars/Lung-WSI-MIL-Research/tree/Model-A-Baseline/docs/results/2026-12-15)
-
-- [2026-11-04 supplementary tests of all 25 frozen checkpoints](results/all-fold-tests-2026-11-04.md)
-- [2026-11-03 full-cohort AMIL training and primary held-out results](results/full-cohort-run-2026-11-03.md)
-- [2026-11-01 roadmap software validation (synthetic only)](results/roadmap-software-validation-2026-11-01.md)
-- [Machine-readable roadmap software validation](results/roadmap-software-validation-2026-11-01.json)
-- [2026-10-02 preprocessing pilot](results/pilot14-2026-10-02.md)
-- [2026-10-17 KimiaNet / AMIL acceptance](results/amil-validation-2026-10-17.md)
-- [Machine-readable acceptance](results/amil-validation-2026-10-17.json)
-
-Dated reports retain their original result counts, source/artifact hashes,
-commit IDs and limits. Their external paths, commands and branch names describe
-those runs. On the project server, compatibility aliases keep recorded paths
-resolvable after the Data migration. Use the [current pipeline layout](workflows/pipeline.md)
-for new work. The commit map explains rewritten Git IDs without relabelling an
-old run as a new one.
+- [Workspace](development/workspace.md) and [contributing](../.github/CONTRIBUTING.md)
+- [Ownership](development/ownership.md), [pipeline history](development/pipeline-history.md) and [Git history](development/git-history.md)

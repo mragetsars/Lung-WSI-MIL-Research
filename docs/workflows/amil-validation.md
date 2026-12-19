@@ -1,16 +1,6 @@
 # KimiaNet feature cache and AMIL acceptance procedure
 
-The `main` branch connects the existing saved
-Original/Aug1/Aug2 patch views to frozen KimiaNet features and the AMIL public
-contract. This document describes the procedure and acceptance criteria.
-Run-specific results, tested commits, hashes, counts and limitations are recorded
-separately after execution; the presence of these commands is not evidence that
-the real-data acceptance gate passed.
-
-Batch/epoch training is available in `lung_wsi_mil.mil.training`; this gate does
-not train a model. Checkpoint selection, ROC/AUC and heatmaps remain later work.
-Randomly initialized AMIL predictions in this gate measure
-interface and numerical correctness, rather than diagnostic performance.
+This procedure checks that the stored Original, Aug1 and Aug2 patch views can be encoded with frozen KimiaNet features and loaded through the AMIL interface. Randomly initialized heads are used only to check shapes and numerical behavior. Follow the [model pipeline](pipeline.md) for training and evaluation.
 
 ## Environment
 
@@ -75,9 +65,6 @@ SHA256; it does not substitute random weights when loading fails.
 same 14 slide IDs and patient identities used by the accepted preprocessing
 pilot: seven Normal and seven Tumor slides. Labels and case IDs come from the
 frozen [`metadata/dataset_inventory.csv`](../../metadata/dataset_inventory.csv).
-See [the earlier preprocessing/augmentation result](../results/pilot14-2026-10-02.md)
-for its per-slide identities and source hashes. That historical result does not
-establish KimiaNet or AMIL acceptance.
 
 The patch root can contain the full cohort. `--selection` restricts extraction
 to the exact frozen 14 rather than choosing the first 14 files. Expected input:

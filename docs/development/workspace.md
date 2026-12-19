@@ -1,66 +1,21 @@
 # Workspace and external data
 
-Keep the source checkout, raw images and generated outputs in separate directories.
-Their parent directory can be anywhere on a suitable local drive:
+Keep the source checkout separate from the study data. All paths below are examples. Substitute the corresponding locations on the host.
 
-| Directory | Contents | Tracked |
+| Directory | Contents | Tracked in Git |
 | --- | --- | --- |
-| `lung-wsi-mil/` | Source, tests, metadata, reference splits, docs and local `.venv/` | Source files only |
-| `lung-wsi-mil-inputs/pilot14/` | External raw WSIs, with their GDC directories/companions intact | No |
-| `lung-wsi-mil-outputs/pilot14-current/` | New-code pilot output and control files | No |
-| `lung-wsi-mil-outputs/quality/` | New portable quality reports | No |
-| `lung-wsi-mil-outputs/archive/` | Historical accepted outputs retained by the operator | No |
+| Project root | Package, tests, study metadata, splits and documentation | Yes |
+| `/data/slides/` | Authorized whole-slide images and companions | No |
+| `/data/patches/` | Aligned patch views, coordinates and slide metadata | No |
+| `/data/weights/` | Official KimiaNet weights | No |
+| `/data/` | Verified whole-cohort feature HDF5 and any condition caches | No |
+| `/runs/` | Training state, checkpoints, predictions, logs and evaluation artifacts | No |
+| `docs/results/` | Final aggregate tables, provenance, report and plot | Yes |
 
-The delivered source archive does not contain raw WSIs, accepted image HDF5s,
-weights, virtual environments or external output directories. Historical results
-record their actual original execution locations; they are not current machine
-configuration. Recreate an environment after extracting the checkout.
+## Run isolation
 
-`metadata/pilot14_selection.csv` pins seven Normal and seven Tumor slides,
-patient IDs, filenames, expected sizes and MD5 checksums. Its records match the
-frozen inventory. Preserve these source files exactly.
+Use an editable installation and a fresh output directory for the [model command](../workflows/pipeline.md). Training checkpoints bind their input, execution settings, source and runtime. Resume only a matching training stage. Never overwrite the private artifacts that support a published table.
 
-## Run a new pilot
+## Software checks
 
-After installing the package into `.venv/`, from the repository root:
-
-```bash
-bash scripts/run_pilot14.sh
-
-.venv/bin/python scripts/run_quality_checks.py \
-  --pilot-output ../lung-wsi-mil-outputs/pilot14-current \
-  --verify-source-md5 --source-sample-count 100000
-```
-
-The shell wrapper passes the frozen cohort CSV, seed 42, chunk size 8 and six QC
-samples, with source MD5 checks. Optional environment overrides are:
-
-| Variable | Default |
-| --- | --- |
-| `LUNG_WSI_PYTHON` | `<checkout>/.venv/bin/python` |
-| `LUNG_WSI_INPUT_DIR` | `<parent>/<checkout-name>-inputs/pilot14` |
-| `LUNG_WSI_OUTPUT_DIR` | `<parent>/<checkout-name>-outputs/pilot14-current` |
-
-The Python CLI also works on Windows without the shell wrapper. With the
-virtual environment active, run `python scripts/run_pilot14.py` and supply the
-external input/output directories, `--inventory metadata/dataset_inventory.csv`,
-`--selection-csv metadata/pilot14_selection.csv`, seed/chunk/QC settings and
-`--verify-source-md5` as in the [pilot guide](../workflows/pilot14.md).
-
-Inputs and outputs must not overlap; pilot/full-cohort output must stay outside
-the source checkout. Preserve companion directories for multi-file WSI formats.
-The quality runner's `--output-dir` controls its reports.
-
-## Resume and historical evidence
-
-Resume is valid only when source identity, scientific configuration, code/runtime
-fingerprints and saved artifacts pass their checks. Code relocation/formatting
-changes provenance. Start the reorganized pipeline in a new output location,
-such as `pilot14-current`, rather than overwriting historical `pilot14-final`.
-Use `--force` only when deliberately regenerating that output directory.
-
-The [2026-10-02 pilot](../results/pilot14-2026-10-02.md) and
-[2026-10-17 feature/AMIL acceptance](../results/amil-validation-2026-10-17.md)
-describe earlier measured runs. Their old paths, code IDs and hashes remain
-historical evidence. They do not assert that those data directories exist on
-the machine where this archive is extracted.
+The [quality runner](../../scripts/run_quality_checks.py) writes reports outside the source checkout by default. Use `--output-dir` to choose another external directory. The [small preprocessing fixture](../workflows/pilot14.md) is optional and separate from the study cohort workflow.

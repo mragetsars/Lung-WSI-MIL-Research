@@ -1,0 +1,114 @@
+{
+  "model": "A",
+  "features": {
+    "sha256": "5f05e126ec60a06114e576b27dfcba7be209061f211b9c6c52a6851b729913e5",
+    "size_bytes": 415019574,
+    "slides": 694,
+    "patients": 373,
+    "patches": 35366,
+    "official_provenance_verified": true,
+    "input_scope": "provenance-verified features",
+    "raw_image_sources_reverified": false
+  },
+  "server_runtime": {
+    "python": "3.12.14",
+    "system": "Windows",
+    "machine": "AMD64",
+    "device": "cuda:0",
+    "device_name": "NVIDIA GeForce RTX 4070 Ti SUPER",
+    "versions": {
+      "torch": "2.14.0+cu130",
+      "torchvision": "0.29.0+cu130",
+      "numpy": "2.3.5",
+      "pandas": "2.3.3",
+      "scikit-learn": "1.8.0",
+      "h5py": "3.16.0",
+      "matplotlib": "3.10.8"
+    },
+    "num_threads": 2,
+    "deterministic_algorithms": true,
+    "float32_matmul_precision": "highest",
+    "tf32": false,
+    "cublas_workspace_config": ":4096:8",
+    "cuda_runtime": "13.0",
+    "cuda_device_count": 1,
+    "cudnn_version": 92400
+  },
+  "split_hash": "2f5c2969c111b1abe3c64d3928a133391a6e05ba17379716889e7d5603506f1f",
+  "inventory_sha256": "33ef5ffa9710752ee94944511355c4a0bafa573788e2f48c045b978e32463916",
+  "fits": 25,
+  "epochs": 545,
+  "test_observations": 699,
+  "timings": [
+    {
+      "stage": "a-validate",
+      "start_utc": "2026-12-13T18:41:00.6947340Z",
+      "end_utc": "2026-12-13T18:41:09.8292995Z",
+      "seconds": "9.134565"
+    },
+    {
+      "stage": "a-train",
+      "start_utc": "2026-12-13T18:41:09.8322261Z",
+      "end_utc": "2026-12-13T19:02:55.3904834Z",
+      "seconds": "1305.558257"
+    },
+    {
+      "stage": "a-test",
+      "start_utc": "2026-12-13T19:02:55.3954839Z",
+      "end_utc": "2026-12-13T19:04:09.1039995Z",
+      "seconds": "73.708516"
+    }
+  ],
+  "training": {
+    "execution_commit": "8ace2d44b382734219f89e4c31479834d5667a67",
+    "fingerprint": "dd727b23213a91a51b2ae50528a1be1c5a13195eab6012a9dfbb6076c3e5c059",
+    "config": {
+      "seeds": [
+        2,
+        3,
+        5,
+        7,
+        11
+      ],
+      "folds": 5,
+      "epochs": 100,
+      "patience": 10,
+      "min_delta": 0.0001,
+      "learning_rate": 0.0001,
+      "weight_decay": 1e-05,
+      "batch_size": 2,
+      "num_workers": 0,
+      "num_threads": 2,
+      "attention_dim": 128,
+      "threshold": 0.5,
+      "device": "cuda",
+      "bootstrap_resamples": 1000,
+      "heatmap_limit": 6,
+      "heatmap_max_size": 1024,
+      "allow_unverified_features": false,
+      "augmentation_enabled": false
+    },
+    "config_hash": "ff4c5aa021ba592fd9f18fc5cbeae06b502dba26e07bc78f5332631be1ace5c9",
+    "inventory_sha256": "33ef5ffa9710752ee94944511355c4a0bafa573788e2f48c045b978e32463916",
+    "split_hash": "2f5c2969c111b1abe3c64d3928a133391a6e05ba17379716889e7d5603506f1f",
+    "run_sha256": "05cfd22f60c61108646ee337975adefd5f5fb4413902917337b10f081f2c1593",
+    "training": {
+      "files_verified": 161,
+      "manifest_sha256": "2e3253618dc0c0b9d7a12934859476734c8c10f0897ae012b4f68eb0d3ad02ef"
+    },
+    "test": {
+      "files_verified": 1679,
+      "manifest_sha256": "59141f27b3e1252bbd15a32d3c6ba809986d888bf62ed6a902ba1deb345f96b1"
+    }
+  },
+  "bootstrap": {
+    "unit": "patient",
+    "draws": 10000,
+    "seed": 54421,
+    "confidence": 0.95
+  },
+  "note": "Fingerprints identify the unmodified private job files. SHA256SUMS covers the published tables, plots and metadata.",
+  "prediction_file_sha256": {
+    "a": "2558770cabe051c3cd4cc27e524c11efe52cec8fb2be7cf5f438f80a6f23d7aa"
+  }
+}
