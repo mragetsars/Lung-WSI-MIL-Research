@@ -4,7 +4,7 @@
 
 ## Selection
 
-We chose one Tumor slide and one Solid Tissue Normal slide from different patients in the seed 2 test split. All three models classified both original slides correctly. The first illustrates a stable decision. The second illustrates a more difficult case. We selected these examples after inspecting the outputs. Use the [full evaluation](../results/test.csv) to assess performance.
+We chose one Tumor slide and one Solid Tissue Normal slide from different patients in the seed 2 test split. A classified both slides correctly. Its tumor probability is closer to the 50% decision threshold on the normal slide. We selected these examples after inspecting the outputs. Use the [full evaluation](../results/test.csv) to assess performance.
 
 ## Reading the images
 

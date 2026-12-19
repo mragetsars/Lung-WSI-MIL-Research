@@ -92,7 +92,7 @@ The model returns tumor probability, class, patch attention, ROC and precisionâ€
 
 ### Example predictions
 
-These two slides come from the same held-out split (seed 2) in all three model guides. The outline marks the highest-weight patch, shown at right. Yellow marks the largest attention weight within each slide. Attention describes patch weighting and does not delineate tumor tissue.
+These two baseline examples come from the seed 2 test split. The outline marks the highest-weight patch, shown at right. Yellow marks the largest attention weight within each slide. Attention describes patch weighting and does not delineate tumor tissue.
 
 | Reference | Whole slide | Patch attention | Top patch at 5Ã— | Model A output |
 | --- | :---: | :---: | :---: | --- |
