@@ -1,216 +1,124 @@
 # Lung WSI MIL Research — Model X
 
-> Robustness to image degradation for TCGA-LUSC whole-slide tumor classification.
+> Robustness under image perturbations for whole-slide tumor classification in TCGA-LUSC.
 
-![Python and PyTorch · Research in progress](assets/project-status.svg)
+![Language](https://img.shields.io/badge/Language-Python-blue) ![Framework](https://img.shields.io/badge/Framework-PyTorch-orange) ![Dataset](https://img.shields.io/badge/Dataset-TCGA--LUSC-lightgrey) ![Model](https://img.shields.io/badge/Model-AMIL%20X-blueviolet) ![Status](https://img.shields.io/badge/Status-Completed%20with%20Limitations-yellow)
 
 ## Overview
 
-This repository contains **Lung WSI MIL Research**, a study of attention-based multiple instance learning (AMIL) for classifying lung tissue as Tumor or Normal. This branch implements **Model X**.
+This repository contains **Lung WSI MIL Research**, a study of **attention-based multiple instance learning (AMIL)** for whole-slide images. X trains on four aligned views of each slide. Five fold models average their probabilities for one input view at a time.
 
-Original, stain, local defocus and JPEG views share patch coordinates. The model learns from all four with a Jensen–Shannon consistency penalty and averages five heads per split. Only noise is absent from training.
-
-Across 12 simulated corruptions, **mean AUROC was 0.9864** for X and 0.9492 for A. At JPEG quality 30, X correctly classified 85.1% of Normal slides on average, compared with 9.8% for A.
-
-[Read the experiment report](docs/results/2026-12-15/README.md) · [View the summary table](docs/results/2026-12-15/summary.csv) · [Reproduce the protocol](docs/research/model-x.md)
-
-![AUROC by perturbation severity, with the largest separation at JPEG quality 30](docs/results/2026-12-15/figure.png)
+[Study protocol](docs/research/protocol.md) · [Final report](docs/results/README.md) · [Documentation](docs/README.md)
 
 ## Project Objectives
 
-| Model | Study question | Report |
-| --- | --- | --- |
-| [A · Baseline](https://github.com/mragetsars/Lung-WSI-MIL-Research/tree/Model-A-Baseline) | How well does original-view AMIL discriminate between the two classes? | [Baseline and comparison](https://github.com/mragetsars/Lung-WSI-MIL-Research/tree/Model-A-Baseline/docs/results/2026-12-15) |
-| [X · Robustness](https://github.com/mragetsars/Lung-WSI-MIL-Research/tree/Model-X-Robustness-Enhanced) | How much does discrimination change when image quality degrades? | [Severity analysis](https://github.com/mragetsars/Lung-WSI-MIL-Research/tree/Model-X-Robustness-Enhanced/docs/results/2026-12-15) |
-| [Y · Uncertainty](https://github.com/mragetsars/Lung-WSI-MIL-Research/tree/Model-Y-Uncertainty-Aware) | How many errors remain when high-uncertainty predictions are referred? | [Calibration and referral](https://github.com/mragetsars/Lung-WSI-MIL-Research/tree/Model-Y-Uncertainty-Aware/docs/results/2026-12-15) |
-
-The project builds on [Tumor-Detection](https://github.com/karmooPA/Tumor-Detection) at `eea648b2`. The reserved integration branch is outside this comparison.
+How well does the classifier retain discrimination when stain, focus, compression or image noise changes?
 
 ## Methodology
 
-| Item | Description |
-|---|---|
-| Dataset | TCGA-LUSC |
-| Task | Binary slide-level Tumor / Normal classification |
-| Frozen cohort | 694 slides: 347 per class |
-| Patient count | 373 patients |
-| Patch size | 512 × 512 pixels |
-| Effective magnification | 5× |
-| Tissue filtering | Retain patches with strictly more than 20% tissue |
-| Feature extractor | Frozen KimiaNet |
-| Feature dimension | 1,024 |
-| MIL model | Attention-based Multiple Instance Learning (AMIL) |
-| Evaluation design | 5 outer seeds × 5 inner folds per training arm |
+### Dataset
 
-Some patients contribute both Normal and Tumor tissue. **All slides and all derived views from a patient are kept in the same data partition** to prevent patient-level leakage.
+[TCGA-LUSC](docs/data/dataset-audit.md) contains **694 slides from 373 patients** in this study, with 347 Tumor and 347 Normal labels. Normal samples are solid tissue from the same cancer cohort. All slides from one patient stay together within a split.
 
-### End-to-end Pipeline
+### Model design
 
-The inherited pipeline below shows how the shared feature cache was prepared. The branch-specific command below determines which views enter training.
+Each slide is represented as a variable-length bag of frozen 1,024-dimensional **KimiaNet** patch embeddings. A 128-unit tanh network assigns attention weights. A weighted sum feeds the binary classifier. A tumor probability of at least 0.5 yields the Tumor label.
 
-![Whole-slide workflow from cohort preparation to held-out evaluation](assets/pipeline-overview.svg)
+### Pipeline
 
-<details>
-<summary>Read the 12 pipeline stages</summary>
+| Stage | Model X |
+| --- | --- |
+| Prepare | Tile tissue at 5× into 512 × 512 patches. Apply tissue and color filters, retaining 35,366 patches. |
+| Encode | Extract and verify patch features, coordinates and slide identities. |
+| Split | Hold out about 20% of patients for each seed (2, 3, 5, 7, 11). Split the remaining patients into five folds. |
+| Train | Train with clean, stain, defocus and JPEG bags. Use weighted binary cross-entropy plus a consistency penalty, AdamW at 0.0006 and 16 slides per batch. |
+| Validate | Select each fold’s best epoch on unmodified validation slides. Keep all five heads per split. |
+| Test | Score the clean slide and 12 fixed perturbations separately. Average five probabilities within each condition. |
+| Export | Tumor probability, class and attention per condition, plus changes in AUROC, probability and classification. |
 
-1. **Dataset audit and patient-grouped splits** — audit the frozen GDC manifest, labels, patient identity, and available image evidence.
-2. **WSI preprocessing** — read and standardize whole-slide images.
-3. **Tissue detection** — identify tissue regions and generate binary tissue masks.
-4. **Patch extraction** — extract 512 × 512 patches at effective 5× magnification.
-5. **Patch quality control** — retain patches with strictly more than 20% tissue. No arbitrary slide-level patch-count cutoff is imposed.
-6. **Multi-view augmentation** — create aligned Original, Aug1, and Aug2 views.
-7. **HDF5 storage** — store aligned image views and metadata in lossless, chunked HDF5 files.
-8. **Frozen feature extraction** — stream all three views through the genuine, frozen KimiaNet checkpoint to obtain 1,024-dimensional embeddings.
-9. **AMIL training** — train attention-based MIL using view-bags, with padding removed during data loading.
-10. **Validation-based model selection** — select checkpoints using validation data.
-11. **Held-out evaluation** — run the five-fold × five-seed experiment.
-12. **Outputs** — generate slide-level predictions, evaluation metrics, and attention visualizations.
-
-</details>
+The five seeds and 25 fits belong to **one experiment**. Training covered 589 epochs in total, with a 100-epoch cap and patience of 10 per fit.
 
 ## Repository Structure
 
-```text
-.
-├── src/lung_wsi_mil/       # Installable audit, augmentation, data, features,
-│                           # MIL, preprocessing, and workflow modules
-├── scripts/                # Compatibility launchers and quality/acceptance tools
-├── tests/                  # Portable tests and optional real-data/device checks
-├── metadata/source/        # Byte-preserved frozen source documents
-├── metadata/               # Cohort inventory and recorded evidence summaries
-├── splits/                 # Frozen patient-aware reference partitions
-├── configs/                # Explicit experiment defaults
-├── requirements/           # Pinned dependency components
-├── docs/                   # Architecture, workflows, results, and development notes
-└── assets/                 # README figures and source notes
-```
-
-Further reading
-
-- [Documentation index](docs/README.md)
-- [AMIL validation guide](docs/workflows/amil-validation.md)
-- [Experiment protocol](docs/workflows/experiments.md)
-- [Roadmap implementation status](docs/development/roadmap-completion.md)
-- [Ownership evidence](docs/development/ownership.md)
-- [Pipeline history](docs/development/pipeline-history.md)
-- [Contribution conventions](CONTRIBUTING.md)
+| Path | Purpose |
+| --- | --- |
+| [`metadata/`](metadata/) and [`splits/`](splits/) | Cohort inventory, provenance and patient partitions |
+| [`configs/`](configs/) and [`requirements/`](requirements/) | Training settings and pinned dependencies |
+| [`src/lung_wsi_mil/`](src/lung_wsi_mil/) | Preprocessing, feature extraction, AMIL, evaluation and [Model X entry point](src/lung_wsi_mil/workflows/model_x.py) |
+| [`scripts/`](scripts/) and [`tests/`](tests/) | Repository tools, checks and regression tests |
+| [`docs/`](docs/README.md) | Architecture, input preparation, protocol and final results |
 
 ## Setup & Usage
 
-Use **Python 3.12** on 64-bit Linux/WSL or Windows.
-
-### Create an environment
-
-Linux / macOS / WSL:
+Use Python 3.12 from this branch’s checkout. For a CPU environment on Linux or WSL, run the following commands.
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install torch==2.14.0 torchvision==0.29.0 \
-  --index-url https://download.pytorch.org/whl/cpu
+python -m pip install torch==2.14.0 torchvision==0.29.0 --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -e ".[dev]"
 ```
 
-Windows PowerShell:
-
-```powershell
-py -3.12 -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install torch==2.14.0 torchvision==0.29.0 `
-  --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -e ".[dev]"
-```
-
-Install the selected `torch` / `torchvision` wheel pair before installing the project extra. For CUDA installation, use the commands in the [AMIL environment guide](docs/workflows/amil-validation.md).
-
-### Optional install targets
-
-| Command | Contents |
-|---|---|
-| `pip install -e .` | Preprocessing dependencies |
-| `pip install -e ".[audit]"` | Frozen-source and local WSI audit support |
-| `pip install -e ".[augmentation]"` | Three-view transforms and image HDF5 storage |
-| `pip install -e ".[mil]"` | Augmentation, feature extraction, grouped splits, and MIL |
-| `pip install -e ".[dev]"` | Complete runtime, pytest, Ruff, and packaging tools |
-
-Dependency pins are defined in `requirements/` and consumed by `pyproject.toml`. The extras combine these components without duplicating pins. Offline audit functions use the Python standard library.
-
-### Run Model X
-
-Install the project from this branch. Use a fresh directory outside the checkout and substitute your verified 694-slide KimiaNet HDF5. The recorded runs used CUDA. Use `--device cpu` with the CPU wheels above for a fresh CPU run. The two environments can yield different numerical results.
+For the recorded GPU setup, follow the [CUDA installation guide](docs/workflows/amil-validation.md#environment). Supply a [verified feature file](docs/workflows/pipeline.md) and a fresh external output path. Model X also needs [12 aligned feature caches](docs/research/protocol.md#prepare-the-cache). Replace `cuda` with `cpu` for CPU execution.
 
 ```bash
 lung-wsi-model-x --features /data/full-kimianet.h5 --cache /data/conditions \
   --device cuda --output /runs/model-x
 ```
 
-Prepare all 12 aligned HDF5 sidecars using the [extraction procedure](docs/research/model-x.md#prepare-the-cache). The command first trains the original-view reference under the X branch in `/runs/model-x-training`, then trains X with its two matched controls and evaluates all conditions. A compatible frozen baseline can be supplied with `--training` in place of `--features` and `--device`.
-
-See the [model protocol](docs/research/model-x.md) for input requirements. For upstream processing, follow the [pipeline guide](docs/workflows/pipeline.md), [dataset audit](docs/data/dataset-audit.md) and [feature extraction instructions](docs/workflows/experiments.md#inputs-and-preflight). The general pipeline's augmented reference settings describe an earlier experiment.
-
-A software smoke test runs with generated inputs and produces no cohort performance estimates.
-
-```bash
-lung-wsi-experiment smoke --no-augmentation --epochs 1 --output ../smoke-x
-```
-
 ## Verification
 
 ```bash
-LUNG_WSI_HISTORY_REVISION=eea648b2bbf2a9cf5d1a270facd6f9db8252c0e9..HEAD \
-  python scripts/run_quality_checks.py
-python -m build
+python -m pytest -q
+python scripts/build_readme_figures.py
+(cd docs/results && sha256sum -c SHA256SUMS)
 ```
 
-The quality runner checks formatting, lint, compilation, tests, frozen sources, recorded audit replay, dependency consistency, commit policy for new commits, and whitespace.
-
-By default, quality reports are written outside the repository to:
-
-```text
-../lung-wsi-mil-outputs/quality/
-```
-
-A plain `python -m pytest` discovers the portable tests under `tests/`. Real-data and device-specific acceptance checks are explicit.
-
-### Real-data acceptance
-
-```bash
-python scripts/validate_amil.py \
-  --pilot14-h5 /external/pilot14-kimianet.h5 \
-  --output ../lung-wsi-mil-outputs/amil-validation.json
-```
-
-This check requires its input file and fails if the input is missing.
+The [verification guide](docs/workflows/experiments.md) separates software tests, artifact checks and replication with external data.
 
 ## Results
 
-These **artifact-derived** results come from the December 2026 server experiments. Scores are unweighted means across five held-out patient splits. SD describes variation across splits. The decision threshold is 0.5.
+Clean test scores are unweighted means across five patient splits. SD describes variation across splits. The 699 decisions include **10 false positives** and **22 false negatives**.
 
-| Method | AUROC ± SD | AP | Accuracy | Sensitivity | Specificity | Brier ↓ | AURC ↓ |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| A | 0.9783 ± 0.0136 | 0.9745 | 0.9369 | 0.9170 | 0.9569 | 0.0473 | 0.0172 |
-| A5 control | 0.9876 ± 0.0125 | 0.9890 | 0.9513 | 0.9427 | 0.9598 | 0.0401 | 0.0081 |
-| Clean control | 0.9888 ± 0.0121 | 0.9909 | 0.9556 | 0.9428 | 0.9684 | 0.0365 | 0.0080 |
-| Views control | 0.9886 ± 0.0106 | 0.9904 | 0.9499 | 0.9313 | 0.9685 | 0.0385 | 0.0086 |
-| X | 0.9911 ± 0.0075 | 0.9917 | 0.9542 | 0.9371 | 0.9714 | 0.0354 | 0.0059 |
+| AUROC ± SD | Average precision | Accuracy | Sensitivity | Specificity | Brier ↓ | AURC ↓ |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.9911 ± 0.0075 | 0.9917 | 95.42% | 93.71% | 97.14% | 0.0354 | 0.0059 |
 
-[Full results and confidence intervals](docs/results/2026-12-15/README.md) · [Per-seed metrics](docs/results/2026-12-15/clean.csv) · [Training history](docs/results/2026-12-15/epochs.csv) · [Run fingerprints](docs/results/2026-12-15/provenance.json)
+Mean AUROC was **0.9864** over 12 perturbations. RGB noise was the only family absent from training.
 
-A5 averages the five A checkpoints per split. Other controls isolate specific training or inference choices. The [November report](docs/results/full-cohort-run-2026-11-03.md) and [25-checkpoint supplement](docs/results/all-fold-tests-2026-11-04.md) describe the earlier augmented reference. Its 0.9740 AUROC belongs to that experiment.
+### Outputs
+
+The model returns tumor probability, class and attention per condition, plus changes in AUROC, probability and classification. The repository includes [epoch histories](docs/results/epochs.csv), [checkpoint identities](docs/results/checkpoints.csv), [split metrics](docs/results/test.csv) and [run metadata](docs/results/provenance.json). Individual predictions, slides, caches and weights remain outside Git.
+
+## Comparison with Model A
+
+Both methods scored the same test observations. Each change is **X minus A**. Arrows mark the preferred direction. Rate differences and their intervals use percentage points (pp). Changes use unrounded scores. Intervals come from 10,000 paired patient bootstrap draws.
+
+| Metric | A | X | Change | 95% CI for change |
+| --- | ---: | ---: | ---: | ---: |
+| Clean AUROC ↑ | 0.9783 | 0.9911 | +0.0128 | [+0.0026, +0.0263] |
+| Accuracy ↑ | 93.69% | 95.42% | +1.73 pp | [+0.18, +3.30] |
+| Brier score ↓ | 0.0473 | 0.0354 | −0.0118 | [−0.0232, −0.0010] |
+| AURC ↓ | 0.0172 | 0.0059 | −0.0113 | [−0.0242, −0.0019] |
+| Perturbed AUROC ↑ | 0.9492 | 0.9864 | +0.0372 | [+0.0270, +0.0497] |
+
+X gained 0.0372 AUROC across 12 perturbations. Its average loss from clean to perturbed slides was 0.0047, compared with 0.0291 for A. The largest gain was under JPEG compression. The comparison includes both training changes and fold averaging.
+
+![Clean held-out AUROC by seed for Models A and X](docs/results/test.svg)
+
+[Detailed results](docs/results/README.md) · [Summary CSV](docs/results/summary.csv) · [Patient bootstrap intervals](docs/results/intervals.csv)
 
 ## Limitations
 
-The 699 held-out observations cover 466 distinct slides from 250 patients. Patients may recur across outer splits. Previous results on these splits informed the follow-up design, so the comparisons are exploratory. External-site performance and clinical use remain unvalidated. Attention maps have no patch-level reference labels here.
-
-Full replication requires authorized external features or source slides and official KimiaNet weights. This repository publishes aggregate evidence. Slide predictions, trained weights, image caches and private logs stay outside Git.
+The 699 test observations cover 466 distinct slides from 250 patients. Patients can recur across splits. The study is exploratory because these splits informed the research design. Synthetic perturbations cover one fixed draw per slide. They cannot establish scanner or site generalization. External validation is still required.
 
 ## Contributors
 
-- **[karmooPA](https://github.com/karmooPA)** — original preprocessing, feature APIs, MIL data and splits, AMIL, and five-fold training with resumable checkpoints.
-- **[mragetsars](https://github.com/mragetsars)** — cohort audit, augmentation, five-seed orchestration, final evaluation and attention, feature-cache provenance, and acceptance.
+- **[karmooPA](https://github.com/karmooPA)** developed the original preprocessing, feature interfaces, patient splits, AMIL and resumable training.
+- **[mragetsars](https://github.com/mragetsars)** developed the cohort audit, augmentation, experiment orchestration, evaluation, visualization and feature provenance checks.
 
-See [ownership evidence](docs/development/ownership.md) and [pipeline history](docs/development/pipeline-history.md) for the recorded contribution and execution history.
+See the [contribution guide](.github/CONTRIBUTING.md) and [ownership record](docs/development/ownership.md).
 
 ## License and Data Rights
 
-The source code retains its original [MIT License](LICENSE). KimiaNet weights are subject to their separate upstream terms. See the [AMIL guide](docs/workflows/amil-validation.md). Dataset access and use remain subject to the relevant TCGA/GDC data-use terms.
+The source code uses the [MIT License](LICENSE). TCGA/GDC data and [KimiaNet weights](docs/workflows/amil-validation.md#genuine-kimianet-weights) remain subject to their respective access and usage terms.

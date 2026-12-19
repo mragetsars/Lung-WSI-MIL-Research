@@ -1,4 +1,6 @@
-# Deliver all 25 seed and fold evaluations
+# Optional fold export utility
+
+This developer tool exports individual checkpoint diagnostics to external storage. The [published model workflow](pipeline.md) defines the prediction and selection procedure for the study.
 
 Use a completed, sealed training run with the reference seeds 2, 3, 5, 7 and 11
 and five patient folds per seed. Keep training, staging and preprocessing outside

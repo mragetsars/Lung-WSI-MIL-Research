@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 350" role="img" aria-labelledby="title desc">
+<title id="title">Mean test AUROC by image perturbation</title>
+<desc id="desc">Mean across five splits. The dashed line shows A and the solid line shows X.</desc>
+<style>
+text {font: 17px sans-serif; fill: #222; text-anchor: middle}
+line {stroke: #888; stroke-opacity: 0.45}
+polyline {stroke-width: 2.75; fill: none; stroke-linejoin: round}
+.ref {stroke: #555; stroke-dasharray: 8 4}
+.model {stroke: #1f77b4}
+@media (prefers-color-scheme: dark) {text {fill: #eee} .ref {stroke: #ccc} .model {stroke: #75b9e6}}
+</style>
+<text x="440" y="24" style="font-weight:bold">Mean test AUROC by image perturbation</text>
+<polyline class="ref" points="355.00,51.00 395.00,51.00"/>
+<text x="414.00" y="57.00">A</text>
+<polyline class="model" points="452.00,51.00 492.00,51.00"/>
+<text x="511.00" y="57.00">X</text>
+<text x="34.00" y="288.00">0.80</text>
+<line x1="75" x2="850" y1="282" y2="282"/>
+<text x="34.00" y="243.00">0.85</text>
+<line x1="75" x2="850" y1="237" y2="237"/>
+<text x="34.00" y="198.00">0.90</text>
+<line x1="75" x2="850" y1="192" y2="192"/>
+<text x="34.00" y="153.00">0.95</text>
+<line x1="75" x2="850" y1="147" y2="147"/>
+<text x="34.00" y="108.00">1.00</text>
+<line x1="75" x2="850" y1="102" y2="102"/>
+<text x="161.00" y="84.00">H&amp;E gain</text>
+<text x="83.00" y="308.00">1</text>
+<text x="161.00" y="308.00">2</text>
+<text x="239.00" y="308.00">3</text>
+<polyline class="ref" points="83.00,120.88 161.00,130.84 239.00,148.82"/>
+<polyline class="model" points="83.00,108.82 161.00,110.73 239.00,114.23"/>
+<text x="362.00" y="84.00">Defocus</text>
+<text x="284.00" y="308.00">1</text>
+<text x="362.00" y="308.00">2</text>
+<text x="440.00" y="308.00">3</text>
+<polyline class="ref" points="284.00,127.55 362.00,130.01 440.00,130.50"/>
+<polyline class="model" points="284.00,111.91 362.00,109.88 440.00,113.25"/>
+<text x="563.00" y="84.00">JPEG</text>
+<text x="485.00" y="308.00">1</text>
+<text x="563.00" y="308.00">2</text>
+<text x="641.00" y="308.00">3</text>
+<polyline class="ref" points="485.00,128.64 563.00,196.53 641.00,268.42"/>
+<polyline class="model" points="485.00,114.15 563.00,115.39 641.00,127.33"/>
+<text x="764.00" y="84.00">Noise</text>
+<text x="686.00" y="308.00">1</text>
+<text x="764.00" y="308.00">2</text>
+<text x="842.00" y="308.00">3</text>
+<polyline class="ref" points="686.00,121.86 764.00,124.14 842.00,143.94"/>
+<polyline class="model" points="686.00,110.53 764.00,112.73 842.00,121.55"/>
+<text x="460.00" y="340.00">Severity level within each family</text>
+</svg>

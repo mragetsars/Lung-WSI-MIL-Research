@@ -4,9 +4,6 @@ This runner connects the repository's existing WSI preprocessing and data
 augmentation stages for a small balanced integration cohort: **7 Tumor + 7
 Normal** WSIs.
 
-The accepted real-data run and per-slide hashes are recorded in
-[pilot-14-wsi-results.md](../results/pilot14-2026-10-02.md).
-
 It does not change the scientific operators. Preprocessing still produces valid
 level-0 coordinates at 5x using 512x512 patches and the existing tissue/color
 filters. Each valid patch is then extracted and passed through the existing
