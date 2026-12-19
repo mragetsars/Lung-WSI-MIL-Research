@@ -134,14 +134,13 @@ def fit_oof(members, frames, features, cfg, seed):
         seed_everything(derived_seed(seed, fold, 1201))
         for row in frames[f"fold_{fold}_val"].itertuples():
             bag = torch.from_numpy(features[row.slide_id]["embeddings"][0]).to(cfg.device)
-            det, draws, _, _ = sample(model, bag, cfg.mc_samples)
+            _, draws, _, _ = sample(model, bag, cfg.mc_samples)
             rows.append(
                 dict(
                     slide_id=row.slide_id,
                     patient_id=row.patient_id,
                     y_true=row.label,
                     fold=fold,
-                    det=det,
                     mc=float(draws.mean(dtype=float)),
                     variance=float(draws.var(dtype=float)),
                 )
@@ -156,15 +155,13 @@ def fit_oof(members, frames, features, cfg, seed):
     coeff = fit_calibrator(frame.mc, frame.y_true)
     frame["calibrated"] = calibrate(frame.mc, coeff)
     policies = {
-        key: {
-            str(t): fit_uncertainty_policy(entropy(frame[key]), target_coverage=t) for t in TARGETS
-        }
-        for key in ("det", "mc", "calibrated")
+        str(t): fit_uncertainty_policy(entropy(frame["calibrated"]), target_coverage=t)
+        for t in TARGETS
     }
     return frame, dict(coefficients=coeff, policies=policies)
 
 
-def evaluate(members, frame, features, cfg, seed, policy, directory, selected):
+def evaluate(members, frame, features, cfg, seed, policy, directory):
     seed_everything(derived_seed(seed, 0, 1202))
     predictions, raw = [], []
     directory.mkdir(parents=True, exist_ok=True)
@@ -172,7 +169,7 @@ def evaluate(members, frame, features, cfg, seed, policy, directory, selected):
         slide = features[row.slide_id]
         bag = torch.from_numpy(slide["embeddings"][0]).to(cfg.device)
         started = perf_counter()
-        det, draws, weights, patches = zip(
+        _, draws, weights, patches = zip(
             *(sample(m, bag, cfg.mc_samples) for m in members), strict=True
         )
         elapsed = 1000 * (perf_counter() - started)
@@ -186,11 +183,7 @@ def evaluate(members, frame, features, cfg, seed, policy, directory, selected):
             slide_id=row.slide_id,
             patient_id=row.patient_id,
             y_true=row.label,
-            det5=float(np.mean(det)),
-            mc5=p,
-            y2=calibrated,
-            det_single=det[selected - 1],
-            mc_single=draws[selected - 1].mean(),
+            y=calibrated,
             entropy=float(entropy(calibrated)),
             within=within,
             between=between,
@@ -199,11 +192,8 @@ def evaluate(members, frame, features, cfg, seed, policy, directory, selected):
             elapsed_ms=elapsed,
             patches=len(bag),
         )
-        for key, source in (("det5", "det"), ("mc5", "mc"), ("y2", "calibrated")):
-            for t, rule in policy["policies"][source].items():
-                item[f"{key}_accept_{t}"] = bool(entropy(item[key]) <= rule["acceptance_threshold"])
-        for count in sorted({min(cfg.mc_samples, k) for k in (5, 10, 20, cfg.mc_samples)}):
-            item[f"mc5_t{count}"] = draws[:, :count].mean()
+        for target, rule in policy["policies"].items():
+            item[f"y_accept_{target}"] = bool(item["entropy"] <= rule["acceptance_threshold"])
         predictions.append(item)
         raw.append(draws)
         np.savez_compressed(
@@ -268,7 +258,6 @@ def run(run_dir, output):
                     seed,
                     policies[seed],
                     directory / "patches",
-                    selection["selected_fold"],
                 )
             )
             print(f"tested seed {seed}", flush=True)
@@ -276,20 +265,19 @@ def run(run_dir, output):
     data.to_csv(output / "predictions.csv", index=False, float_format="%.12g")
     results = []
     for seed, frame in data.groupby("seed"):
-        for arm in ("det_single", "mc_single", "det5", "mc5", "y2"):
-            y, p = frame.y_true.to_numpy(), frame[arm].to_numpy()
-            curve = risk_coverage_curve(y, p, entropy(p))
-            atomic_json(output / f"seed_{seed}" / f"risk_{arm}.json", curve)
-            results.append(
-                dict(
-                    seed=int(seed),
-                    arm=arm,
-                    auroc=roc_auc_score(y, p),
-                    accuracy=((p >= 0.5) == y).mean(),
-                    brier=np.mean((p - y) ** 2),
-                    aurc=curve["aurc"],
-                )
+        y, p = frame.y_true.to_numpy(), frame["y"].to_numpy()
+        curve = risk_coverage_curve(y, p, entropy(p))
+        atomic_json(output / f"seed_{seed}" / "risk_y.json", curve)
+        results.append(
+            dict(
+                seed=int(seed),
+                arm="y",
+                auroc=roc_auc_score(y, p),
+                accuracy=((p >= 0.5) == y).mean(),
+                brier=np.mean((p - y) ** 2),
+                aurc=curve["aurc"],
             )
+        )
     atomic_csv(output / "metrics.csv", results)
     seal_stage(
         output,

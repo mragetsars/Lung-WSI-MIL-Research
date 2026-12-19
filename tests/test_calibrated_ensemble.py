@@ -60,3 +60,42 @@ def test_cross_fit_rejects_overlapping_patients():
             type("Cfg", (), {"device": "cpu", "mc_samples": 3}),
             2,
         )
+
+
+def test_scoring_uses_calibrated_mean_and_frozen_entropy_cutoffs(tmp_path):
+    from types import SimpleNamespace
+
+    from lung_wsi_mil.workflows.calibrated_ensemble import evaluate
+
+    torch.manual_seed(32)
+    members = [AMIL(input_dim=4, dropout_rate=0.25).eval() for _ in range(5)]
+    frame = pd.DataFrame({"slide_id": ["s"], "patient_id": ["p"], "label": [1]})
+    features = {"s": {"embeddings": torch.randn(1, 3, 4).numpy(), "coords": np.zeros((3, 2))}}
+    cfg = SimpleNamespace(device="cpu", mc_samples=30)
+    rules = {"0.7": {"acceptance_threshold": 0.0}, "0.9": {"acceptance_threshold": 1.0}}
+    policy = {"coefficients": [1.25, 0.1], "policies": rules}
+    scores = evaluate(members, frame, features, cfg, 2, policy, tmp_path / "patches")
+    with np.load(tmp_path / "passes.npz") as raw:
+        assert raw["draws"].shape == (1, 5, 30)
+        expected = calibrate(raw["draws"].mean(), policy["coefficients"])
+    row = scores.iloc[0]
+    assert set(row.index) == {
+        "seed",
+        "slide_id",
+        "patient_id",
+        "y_true",
+        "y",
+        "entropy",
+        "within",
+        "between",
+        "variance",
+        "disagreement",
+        "elapsed_ms",
+        "patches",
+        "y_accept_0.7",
+        "y_accept_0.9",
+    }
+    assert row["y"] == pytest.approx(expected)
+    assert row["entropy"] == pytest.approx(entropy(expected))
+    assert not row["y_accept_0.7"]
+    assert row["y_accept_0.9"]

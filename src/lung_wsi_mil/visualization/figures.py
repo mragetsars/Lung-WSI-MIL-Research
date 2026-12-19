@@ -5,22 +5,17 @@ from pathlib import Path
 
 import numpy as np
 from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.colors import TABLEAU_COLORS
 from matplotlib.figure import Figure
 
 from lung_wsi_mil.evaluation.metrics import prediction_curves
 
-INK = "#171717"
-MUTED = "#525252"
-BORDER = "#a3a3a3"
-GRID = "#d4d4d4"
-CHART_COLORS = ("#0070f3", "#087f73", "#784cc0", "#ad3d76", "#ad590d")
-DARK_COLORS = {
-    INK: "#ededed",
-    MUTED: "#a3a3a3",
-    BORDER: "#737373",
-    GRID: "#404040",
-    **dict(zip(CHART_COLORS, ("#62aaff", "#56c8b5", "#b59af4", "#ee8fbe", "#f5b44c"), strict=True)),
-}
+INK = "#222222"
+MUTED = "#444444"
+BORDER = "#888888"
+GRID = "#cccccc"
+CHART_COLORS = tuple(TABLEAU_COLORS.values())
+DARK_COLORS = {INK: "#eeeeee", MUTED: "#dddddd", GRID: "#555555"}
 
 
 def style_axis(axis, *, grid=None):
@@ -45,7 +40,7 @@ def style_axis(axis, *, grid=None):
 def _add_svg_color_scheme(path):
     svg = path.read_text(encoding="utf-8")
     # Matplotlib emits inline fill and stroke declarations. Target only the
-    # theme colors, leaving the scientific image and palette values intact.
+    # neutral labels and grid so the plotted data keep their original colors.
     rules = "\n".join(
         f'[style*="{channel}: {light}"]{{{channel}:{dark}!important}}'
         for light, dark in DARK_COLORS.items()
