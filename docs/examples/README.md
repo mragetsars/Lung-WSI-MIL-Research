@@ -4,11 +4,11 @@
 
 ## Selection
 
-We chose one Tumor slide and one Solid Tissue Normal slide from different patients in the seed 2 test split. All three models classified both original slides correctly. The first illustrates a stable decision. The second illustrates a more difficult case. We selected these examples after inspecting the outputs. Use the [full evaluation](../results/test.csv) to assess performance.
+We selected two seed 2 test slides from different patients after inspecting the predictions. A misclassified both. The first shows a correct prediction that Y accepts. The second shows a high-confidence error by A on a slide that Y refers for review. Use the [full evaluation](../results/test.csv) to assess performance.
 
 ## Reading the images
 
-The black and white outline marks the highest-weight tile. The last column shows its original 512 × 512 pixels at 5×. Colors run from purple at zero to yellow at the slide’s highest weight. Areas without a retained patch are transparent in the attention map. Weights sum to one per slide. These maps do not establish lesion boundaries.
+The maps average attention over all 150 dropout draws from Y. The black and white outline marks the highest-weight tile. The last column shows its original 512 × 512 pixels at 5×. Colors run from purple at zero to yellow at the slide’s highest weight. Areas without a retained patch are transparent in the attention map. Weights sum to one per slide. These maps do not establish lesion boundaries.
 
 | Whole slide | Patch attention | Top patch |
 | :---: | :---: | :---: |
@@ -17,27 +17,55 @@ The black and white outline marks the highest-weight tile. The last column shows
 
 ## Prediction details
 
-| Reference | Raw mean | Calibrated P(Tumor) | Raw variance | Entropy (nats) | Review rule |
-| --- | ---: | ---: | ---: | ---: | --- |
-| Tumor | 97.81% | 98.64% | 0.00107 | 0.0719 | Accept |
-| Normal | 22.72% | 17.54% | 0.03107 | 0.4643 | Refer |
+A assigns a class at 50% tumor probability. Y first averages 30 dropout predictions from each of five heads and calibrates the overall mean. Y applies the same 50% class threshold, then decides separately whether to request review.
 
-The classifier calibrates the mean of 30 dropout draws per head over five heads. The map averages attention over those 150 draws. The 80% validation coverage policy accepts predictions with entropy at or below 0.299244 nats. The normal slide exceeds this cutoff even though its predicted class matches the reference.
+| Reference | Model A | Model Y | Entropy of Y | Y decision |
+| --- | --- | --- | ---: | --- |
+| Tumor | 33.51% · Normal | 92.92% · Tumor | 0.255629 | **Accept** |
+| Normal | 99.53% · Tumor | 44.19% · Normal | 0.686389 | **Refer** |
+
+The [seed 2 validation rule](../results/calibration.csv) targets 80% coverage. It accepts a prediction when the entropy of its calibrated probability is at most **0.299244 nats**. On the tumor slide Y accepts a correct prediction where A missed the tumor. On the normal slide Y withholds a correct but uncertain label for review.
+
+![Dropout draws and means for both slides, with the A and calibrated Y probabilities](paired.svg)
+
+Each tick is one uncalibrated draw. Overlapping ticks indicate similar values. Each circle in the first five rows marks the mean of 30 draws. The last two rows show final whole-slide probabilities. The [measurements](samples.json) include all 150 draws per slide, grouped by fold.
+
+| Reference | Draws ≥ 50% | Raw mean | Raw variance | Calibrated P(Tumor) |
+| --- | ---: | ---: | ---: | ---: |
+| Tumor | 148 of 150 | 91.11% | 0.01664 | 92.92% |
+| Normal | 77 of 150 | 47.71% | 0.18207 | 44.19% |
+
+On the normal slide, 77 draws narrowly favor Tumor by count. The actual probabilities average to 47.71%, which falls to 44.19% after calibration. The model uses the mean probability for calibration. Counting votes would change the label.
+
+A has no built-in referral step. For comparison, we fitted an entropy cutoff of **0.397272 nats** on its seed 2 validation scores. That rule would refer the tumor slide (0.637701) and accept the incorrect prediction on the normal slide (0.030092).
+
+### How often did the models disagree?
+
+Before referral, both models were correct on 652 of 699 observations. Y alone was correct on 15, A alone on 3 and both were wrong on 29. A slide can appear in multiple test splits.
+
+| Review comparison | A errors / accepted | Y errors / accepted |
+| --- | ---: | ---: |
+| Cutoffs fitted for 80% validation coverage | 10 / 560 | 4 / 538 |
+| Lowest-entropy 80% of each test split | 10 / 559 | 4 / 559 |
+
+With [validation cutoffs](../results/policies.csv), Y referred six of the ten errors accepted by A’s comparison rule. Y also accepted the other four and made the same mistakes. Referrals require review and provide no evidence about the outcome of that review.
+
+The [equal-count comparison](../results/risk-coverage.csv) ranks each model’s test observations by entropy within each split and retains the nearest whole number to 80%. The models can keep different slides. These pooled counts describe a retrospective ranking. The main report averages rates across splits. See the [paired counts](paired.csv) for each split.
 
 ## Source and geometry
 
-| GDC slide | Level-zero size (px) | Patches | Peak index | Top-left (x, y) | Peak weight |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| [Tumor](https://portal.gdc.cancer.gov/files/346c52fd-5b22-4f63-b1c1-63e945d83b04) | 20,000 × 18,676 | 59 | 18 | (8,192, 6,144) | 9.17% |
-| [Normal](https://portal.gdc.cancer.gov/files/5f2216b2-2c1d-4f20-bda5-58aa0edf1061) | 24,001 × 28,135 | 71 | 32 | (10,240, 6,144) | 6.17% |
+| GDC slide | Seed | Level-zero size (px) | Patch side (px) | Patches | Peak index | Top-left (x, y) | Peak weight |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Tumor](https://portal.gdc.cancer.gov/files/ff64d80c-699f-4aea-97c9-943ea916e8b1) | 2 | 32,001 × 20,161 | 2,048 | 87 | 59 | (18,432, 12,288) | 13.09% |
+| [Normal](https://portal.gdc.cancer.gov/files/6a5fab69-2d99-46b6-81d6-be60d60d6802) | 2 | 51,792 × 47,098 | 4,096 | 93 | 51 | (20,480, 32,768) | 12.13% |
 
-Indices start at zero. Each patch spans 2,048 × 2,048 level-zero pixels. The plot clips three edge cells to the tumor slide’s right boundary. Both highlighted patches lie fully inside the slide. [samples.json](samples.json) stores each patch as `[x, y, attention]` in bag order, along with slide dimensions, decision values and image checksums.
+Indices start at zero. Dimensions and patch coordinates come from the preprocessing records in level-zero pixels. The plots clip edge cells to the slide boundary. Both highlighted patches lie fully inside the slide. [samples.json](samples.json) stores each patch as `[x, y, attention]` in bag order, along with slide dimensions, decision values and image checksums.
 
 Both images are released open-access TCGA-LUSC slides. Their file digests match the [inventory](../../metadata/dataset_inventory.csv) and GDC records. The [run metadata](../results/provenance.json) identifies the prediction export and sealed artifacts used for these examples. The images and results draw on data generated by the [TCGA Research Network](https://www.cancer.gov/about-nci/organization/dcb/research-programs/past-programs/tcga). We thank the tissue donors and contributing investigators.
 
 ## Reproduction
 
-The [plot script](../../scripts/build_wsi_examples.py) requires the matching preprocessing thumbnails and original patch HDF5 files. It verifies thumbnail hashes, patch order and peak tile pixels before export. From the repository root, run the following in the development environment.
+The [plot script](../../scripts/build_wsi_examples.py) requires the matching preprocessing thumbnails and original patch HDF5 files. It verifies thumbnail hashes, patch order and peak tile pixels before export. The comparison plot uses the recorded probabilities in `samples.json`. Run this command from the repository root in the development environment.
 
 ```bash
 python scripts/build_wsi_examples.py --patch-root /data/patches --output /runs/model-y-examples

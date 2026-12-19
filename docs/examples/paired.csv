@@ -1,0 +1,6 @@
+seed,n,both_correct,only_y_correct,only_a_correct,both_wrong,a_accepted_errors_referred_by_y,a_accepted_errors_accepted_correctly_by_y,a_accepted_errors_repeated_by_y,rank_budget,a_rank_errors,y_rank_errors
+2,141,136,3,1,1,1,0,0,113,1,0
+3,139,129,5,0,5,2,0,0,111,2,0
+5,138,128,4,0,6,2,0,0,110,2,0
+7,141,133,3,1,4,0,0,1,113,1,1
+11,140,126,0,1,13,1,0,3,112,4,3

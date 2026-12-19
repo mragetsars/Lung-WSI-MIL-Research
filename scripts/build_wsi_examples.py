@@ -73,9 +73,76 @@ def export(case, thumbnail, tile, output):
     prefix = case["reference"].lower()
     output.mkdir(parents=True, exist_ok=True)
     with Image.open(thumbnail) as overview:
+        width, height = case["dimensions"]
+        scale = max(overview.size) / max(width, height)
+        if abs(width * scale - overview.width) > 1 or abs(height * scale - overview.height) > 1:
+            raise ValueError("Thumbnail geometry differs from the recorded slide.")
         draw_panel(case, output / f"{prefix}-slide.png", np.asarray(overview))
     draw_panel(case, output / f"{prefix}-map.png")
     Image.fromarray(tile).save(output / f"{prefix}-patch.png")
+
+
+def comparison_svg(cases):
+    """Display paired slide scores on identical probability axes."""
+    title = "Dropout predictions by fold and final slide scores"
+    out = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 385" role="img" aria-labelledby="title description">',
+        f'<title id="title">{title}</title>',
+        '<desc id="description">Each tick shows a dropout draw. The circle marks the mean of 30 draws per fold. The last rows show the baseline and calibrated probabilities.</desc>',
+        "<style>",
+        "text {font: 16px sans-serif;fill:#222; font-variant-numeric: tabular-nums}",
+        ".head {font-weight:bold}",
+        "line {stroke:#888;stroke-opacity:0.33}",
+        ".threshold {stroke:#888;stroke-opacity:1;stroke-dasharray:5 4}",
+        "path {fill:#555}",
+        "circle {fill:#1f77b4}",
+        "@media (prefers-color-scheme: dark) {text {fill:#eee} path {fill:#ccc} circle {fill:#75b9e6}}",
+        "</style>",
+    ]
+
+    def label(x, y, value, align="middle", style=""):
+        out.append(f'<text x="{x}" y="{y}" text-anchor="{align}" class="{style}">{value}</text>')
+
+    def point(x, y, kind):
+        if kind == "a":
+            out.append(f'<path d="M{x:.2f} {y - 7}l7 7-7 7-7-7Z"/>')
+        else:
+            out.append(f'<circle cx="{x:.2f}" cy="{y}" r="6"/>')
+
+    label(470, 23, title, style="head")
+    for column, case in enumerate(cases):
+        offset = column * 470
+        left = offset + 104
+        width = 278
+        label(offset + 235, 60, case["reference"] + " slide", style="head")
+        for tick in range(5):
+            x = left + tick * width / 4
+            style = "threshold" if tick == 2 else ""
+            out.append(f'<line x1="{x}" y1="94" x2="{x}" y2="335" class="{style}"/>')
+            label(x, 86, f"{tick * 25}%")
+        rows = [(f"Fold {i}", p, "fold") for i, p in enumerate(case["fold_means"], 1)]
+        rows.extend(
+            [("Model A", case["baseline"], "a"), ("Model Y", case["probability_tumor"], "y")]
+        )
+        for j, (name, value, key) in enumerate(rows):
+            y = 109 + j * 32 + (19 if j >= 5 else 0)
+            label(left - 13, y + 5, name, "end", "head" if j >= 5 else "")
+            out.append(f'<line x1="{left}" y1="{y}" x2="{left + width}" y2="{y}"/>')
+            x = left + value * width
+            if key == "fold":
+                for draw in case["fold_draws"][j]:
+                    position = left + draw * width
+                    out.append(
+                        f'<line x1="{position:.2f}" y1="{y - 8}" x2="{position:.2f}" y2="{y + 8}" '
+                        'style="stroke-width:2;stroke-opacity:0.55"/>'
+                    )
+                out.append(f'<circle cx="{x:.2f}" cy="{y}" r="5"/>')
+            else:
+                point(x, y, key)
+            label(offset + 460, y + 5, f"{value:.2%}", "end", "head" if j >= 5 else "")
+    label(470, 372, "Tumor probability   •   Dashed line at the 50% classification threshold")
+    out.append("</svg>")
+    return "\n".join(out) + "\n"
 
 
 def main():
@@ -89,7 +156,8 @@ def main():
     args = parser.parse_args()
     with (ROOT / "metadata/dataset_inventory.csv").open(encoding="utf-8-sig", newline="") as stream:
         slides = {r["file_id"]: r["slide_id"] for r in csv.DictReader(stream)}
-    for case in json.loads((EXAMPLES / "samples.json").read_text(encoding="utf-8"))["examples"]:
+    cases = json.loads((EXAMPLES / "samples.json").read_text(encoding="utf-8"))["examples"]
+    for case in cases:
         root = args.patch_root / "slides" / slides[case["file_id"]]
         with h5py.File(root / "augmentation/patch_views.h5", "r") as source:
             expected = np.array([row[:2] for row in case["patches"]])
@@ -97,6 +165,8 @@ def main():
                 raise ValueError("Patch coordinates or order differ from the recorded bag.")
             tile = source["images"][0, case["peak_index"]]
         export(case, root / "preprocessing/qc/thumbnail.png", tile, args.output)
+
+    (args.output / "paired.svg").write_text(comparison_svg(cases), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

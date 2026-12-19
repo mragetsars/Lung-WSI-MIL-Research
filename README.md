@@ -92,16 +92,20 @@ The model returns calibrated tumor probability, class, entropy, within-fold and 
 
 ### Example predictions
 
-These two slides come from the same held-out split (seed 2) in all three model guides. The outline marks the highest-weight patch, shown at right. Yellow marks the largest attention weight within each slide. Attention describes patch weighting and does not delineate tumor tissue.
+**When should Y request a review?** The two slides show different outcomes for errors made by A. Each score is the whole-slide probability of Tumor. The outline marks the patch with the highest mean attention, shown in yellow on the map.
 
-| Reference | Whole slide | Patch attention | Top patch at 5× | Model Y output |
-| --- | :---: | :---: | :---: | --- |
-| **Tumor**<br>59 patches | <img src="docs/examples/tumor-slide.png" width="175" alt="Tumor slide with the highest-weight patch outlined"> | <img src="docs/examples/tumor-map.png" width="175" alt="Model Y attention over 59 patches"> | <img src="docs/examples/tumor-patch.png" width="175" alt="Original 512 by 512 patch with the largest weight"> | **Tumor**<br>P(Tumor) 98.64%<br>Entropy 0.072<br>**Accept** |
-| **Normal**<br>71 patches | <img src="docs/examples/normal-slide.png" width="175" alt="Normal slide with the highest-weight patch outlined"> | <img src="docs/examples/normal-map.png" width="175" alt="Model Y attention over 71 patches"> | <img src="docs/examples/normal-patch.png" width="175" alt="Original 512 by 512 patch with the largest weight"> | **Normal**<br>P(Tumor) 17.54%<br>Entropy 0.464<br>**Refer** |
+| Reference | Whole slide | Y attention | Top patch at 5× | Model A | Model Y |
+| --- | :---: | :---: | :---: | --- | --- |
+| **Tumor**<br>87 patches | <img src="docs/examples/tumor-slide.png" width="135" alt="Tumor slide with the top patch outlined"> | <img src="docs/examples/tumor-map.png" width="135" alt="Mean attention over the tumor slide"> | <img src="docs/examples/tumor-patch.png" width="135" alt="Original patch from the tumor slide"> | 33.51%<br>Normal · wrong | **92.92%**<br>Tumor<br>**Accept** |
+| **Normal**<br>93 patches | <img src="docs/examples/normal-slide.png" width="135" alt="Normal slide with the top patch outlined"> | <img src="docs/examples/normal-map.png" width="135" alt="Mean attention over the normal slide"> | <img src="docs/examples/normal-patch.png" width="135" alt="Original patch from the normal slide"> | 99.53%<br>Tumor · wrong | **44.19%**<br>Normal<br>**Refer** |
 
-The calibrated probability determines the class. The review decision uses a separate entropy cutoff of **0.299 nats** fitted for 80% validation coverage. Y predicts **Normal** on the second slide and still refers it for review.
+Y accepted the correct Tumor label on the first slide. On the second, A assigned 99.53% to Tumor even though the reference was Normal. Y predicted Normal but requested review. Its entropy was **0.686 nats**, above the **0.299** cutoff set on validation data. This referral does not count as an accepted correction.
 
-[Inspect the examples and source slides](docs/examples/README.md) · [All test splits](docs/results/test.csv)
+![The five fold means agree on Tumor for the first slide and disagree sharply for the second, with final A and Y scores below](docs/examples/paired.svg)
+
+Each tick is one dropout prediction and each circle in the first five rows is a fold mean. Y calibrates the mean of all 150 predictions. We chose the slides after inspecting the outputs. Across **699** observations before referral, **15** labels were correct only for Y, **3** only for A and **29** wrong for both.
+
+[Inspect the examples and source slides](docs/examples/README.md) · [Paired counts](docs/examples/paired.csv) · [All test splits](docs/results/test.csv)
 
 ## Comparison with Model A
 
@@ -117,6 +121,8 @@ Both methods scored the same test observations. Each change is **Y minus A**. Ar
 | Observed coverage | 80.13% | 76.97% | −3.16 pp | [−5.74, −0.57] |
 
 At the 80% target, Y accepted 538 observations with 4 errors. A accepted 560 with 10 errors under a post hoc entropy rule fitted on its validation predictions. Y referred 22 more observations, so the error rates reflect different coverage. The comparison includes the full ensemble and calibration procedure.
+
+At **equal review volume**, each model retained the lowest-entropy 80% of each split, rounded to whole observations. A made **10 errors in 559** and Y made **4 in 559**. This [retrospective ranking](docs/results/risk-coverage.csv) matches counts across models. The selected slides can differ.
 
 ### Results by split
 
