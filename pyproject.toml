@@ -17,6 +17,7 @@ authors = [
 dynamic = ["dependencies", "optional-dependencies"]
 
 [project.scripts]
+lung-wsi-model-x = "lung_wsi_mil.workflows.model_x:main"
 lung-wsi-pipeline = "lung_wsi_mil.workflows.workspace:main"
 lung-wsi-audit = "lung_wsi_mil.audit.inventory:main"
 lung-wsi-validate-sources = "lung_wsi_mil.audit.sources:main"
