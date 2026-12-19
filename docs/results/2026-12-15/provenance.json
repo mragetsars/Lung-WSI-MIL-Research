@@ -1,0 +1,263 @@
+{
+  "analysis_script_sha256": "521480bb2c359be3338c9042347b6b06108393abaf8a56ccdb37beb9e75942a8",
+  "split_checks": 60,
+  "export_files": {
+    "a.csv": "2558770cabe051c3cd4cc27e524c11efe52cec8fb2be7cf5f438f80a6f23d7aa",
+    "a_val_11.csv": "688d5def66ae03f5ca757897a57a48678c7f0d8db83b6fe949bac3f4e2ca2008",
+    "a_val_2.csv": "2af78230191be17d8a6cc4e3c452e2e20220e907404a41a13e5e574331ab4817",
+    "a_val_3.csv": "e9b9c3533db9ea7c8cd0daca31fb31e3001cd85d0fe8c2dc154ff3f79452a4cb",
+    "a_val_5.csv": "7672aed72fe1ff433fe49762599081a8e7494f86140ceec35e6be0d7e567ef91",
+    "a_val_7.csv": "50ea679dcced6a05c8403916885d5342f7bad108a38d0da7c2e2bececed72eb1",
+    "old.csv": "9ff8230a341ccbb055c661f26e31584e888784908b8bedb456b6efcf2af84e6f"
+  },
+  "runs": {
+    "X": {
+      "protocol": {
+        "source": "ed6374444b8d2e68b1975b3801e085c9c722be04678eee7c29ada0a2cb5e8328",
+        "baseline": "dd727b23213a91a51b2ae50528a1be1c5a13195eab6012a9dfbb6076c3e5c059",
+        "sidecars": {
+          "stain-1": "3ec8c222ad776242fbdaf6fc1a38d10720ebc2bfb46d377c23ac9246896214fd",
+          "stain-2": "eb0f8ddd1b3a55e10257e4c6b834341f64cd80566b7e2b9ec0ba2f45a63b9f51",
+          "stain-3": "28c711e7e7b97915a064cb0c00bd93fc81b43b82f2cf7f0fa47ce83100c1b84e",
+          "defocus-1": "0ba6bb86294cb82e8cd8e0c04a7132bffbd1e2100949274535c467ac87fe916c",
+          "defocus-2": "9bde4feacb41827915d79144e668c6d6fc50b805fe9e6d37fd78d5ad7601bb1a",
+          "defocus-3": "a7c4fd4e961185cba8f9bd3619ef04e361c1b09e549fbaf7c5026d564a4a0d0b",
+          "jpeg-1": "901c23666b6bfae8b13094d27bb5dae6d475761d9118755eae237f96a8d89fdd",
+          "jpeg-2": "801bc6b3a2428000cd2260bc79e16457f87596b22633672fff682687946bcdb8",
+          "jpeg-3": "a9387302d0d6c335bf57e821a67cfeded5b4395cf9fe568a815fe31906776a30",
+          "noise-1": "880b72ead16c4d1bb57f18e9b6af58b42d92364150fba8b92a097a29a6150d44",
+          "noise-2": "8a3e929341a9ed3755720f77642ff031117c9d27bf477126f86586a082433eef",
+          "noise-3": "7bd7bf11ff376cda08cbe22cc5a1ef4bfe3f2f07f14769ca1121073ced3a00fd"
+        },
+        "views": [
+          "clean",
+          "stain-2",
+          "defocus-1",
+          "jpeg-2"
+        ],
+        "arms": {
+          "clean_control": [
+            1,
+            0.0
+          ],
+          "views_control": [
+            4,
+            0.0
+          ],
+          "x2": [
+            4,
+            2.0
+          ]
+        },
+        "learning_rate": 0.0006,
+        "batch": 16,
+        "threshold": 0.5,
+        "validation": "clean AUROC then BCE",
+        "seeds": [
+          2,
+          3,
+          5,
+          7,
+          11
+        ],
+        "folds": 5,
+        "max_epochs": 100,
+        "patience": 10,
+        "weight_decay": 1e-05
+      },
+      "run_fingerprint": "6a1480afdb379ffcfb43be363709eac090f0d5409840a12c311abb712bc3b75e",
+      "details": {
+        "fits": 75,
+        "rows": 9087,
+        "seconds": 216.483897899976
+      },
+      "manifest_sha256": "e9306013592f97797881ade96f46d60042982d7f8b29ae8192f8991da4a02273",
+      "manifest_file_count": 284,
+      "verified_export_sha256": {
+        "predictions.csv": "708db82f15b47571282d6aea1344af17b6493c434366e0081bb2514cc72f938a",
+        "checkpoints.csv": "4666b51856755d16d5327cee604897acf84b4c8ea4637635b2763b9cc933ce8b",
+        "protocol.json": "e7068a7b10791edc00a66c1a0993d2f6df1ceda3028b406c92c90bb3e59e9e74",
+        "metrics.csv": "a59311e8c77bff5f65dcd9f8f64519275dce58348f81a1481dfbd0733dc42c41"
+      },
+      "execution_commit": "44c30119437bfffd7d6f1e18a5a54cc23c2a1f42",
+      "server_files_verified": 284,
+      "recorded_output_key": "x2",
+      "published_model": "X"
+    },
+    "Y": {
+      "protocol": {
+        "source": "af6b84f79fa3c2d0e03128c1528063d2fb493f3afd5e167bd5c2e016f45a5f85",
+        "parent": "228805947b98e3899e2a5517b30694797291e6b2234118f4657b690cac5425d9",
+        "seeds": [
+          2,
+          3,
+          5,
+          7,
+          11
+        ],
+        "folds": 5,
+        "dropout": 0.25,
+        "passes": 30,
+        "threshold": 0.5,
+        "ridge": 0.005,
+        "targets": [
+          0.7,
+          0.8,
+          0.9
+        ],
+        "fit": "one validation prediction per development slide"
+      },
+      "run_fingerprint": "ed93899c6fd3074601538a93d0a1d46635cbc6a7c5354a30636f2a6d005e0694",
+      "details": {
+        "rows": 699,
+        "seconds": 20.134894700022414
+      },
+      "manifest_sha256": "1e071788dcb73142735bd8ea3cf5416939e21bf0abf44308adbb42f7491d81be",
+      "manifest_file_count": 742,
+      "verified_export_sha256": {
+        "predictions.csv": "3515dc0d9b4b5471b2aa8f614423370a989427d60c49893dbf171c9464ae7228",
+        "protocol.json": "1699501719154fa59bea87bd1c86c63232748eb32597a31a08ee74a1b06a37b6",
+        "metrics.csv": "aec7fffae5361621b78a1dacc9741fe3b2bdd83f02db44b39fa9b648b6400daa",
+        "seed_5/validation.csv": "5c27f836776b9aff62d8b9e1b1d0e56ba8d51608cc6b18e52d1624350fc649a6",
+        "seed_5/policy.json": "323a202098c25397808ff01d78833bf74e97a44554eefb56568c858abe9d0652",
+        "seed_2/validation.csv": "0af94a123aeee22fee80b689e8f050a8dd3995b1a8cd3938994f8a872f56649a",
+        "seed_2/policy.json": "72b7949c6fc35b664daff3c9a69242497d93fc41721e1239719c5ec2758cd2fd",
+        "seed_11/validation.csv": "b8157c90e6af7af8db4184269acc23b6484a4e854715ffa2031ac11f15b92562",
+        "seed_11/policy.json": "4521d3ce8774ef8b5319d62cdb4e89186f2fdbb028559b99313e08a1ee953279",
+        "seed_3/validation.csv": "8145d5d26052f55168849ca3bddf5e6460cdd1c20228a4a6a1e0faa0dd195c56",
+        "seed_3/policy.json": "c3c495c453782599fafa6fd4e50d57d14542f7062a182e2fdbe104e22d4e300d",
+        "seed_7/validation.csv": "7c1ec08c753247c4beb007d3a367e82e2078d37e4d540083c0493ae90747567d",
+        "seed_7/policy.json": "c54af74b6c034438d7de9432ce5ae5483ed9e7f740623ca6aad880cfd992d78c"
+      },
+      "execution_commit": "390edd094a30e0e0ad0fef799ebd569ff3a897fa",
+      "server_files_verified": 742,
+      "recorded_output_key": "y2",
+      "published_model": "Y"
+    }
+  },
+  "baseline_reference": "02edc09d936dfc9e298bb1980ed7a07a2820c8ad",
+  "server_runtime": {
+    "python": "3.12.14",
+    "system": "Windows",
+    "machine": "AMD64",
+    "device": "cuda:0",
+    "device_name": "NVIDIA GeForce RTX 4070 Ti SUPER",
+    "versions": {
+      "torch": "2.14.0+cu130",
+      "torchvision": "0.29.0+cu130",
+      "numpy": "2.3.5",
+      "pandas": "2.3.3",
+      "scikit-learn": "1.8.0",
+      "h5py": "3.16.0",
+      "matplotlib": "3.10.8"
+    },
+    "num_threads": 2,
+    "deterministic_algorithms": true,
+    "float32_matmul_precision": "highest",
+    "tf32": false,
+    "cublas_workspace_config": ":4096:8",
+    "cuda_runtime": "13.0",
+    "cuda_device_count": 1,
+    "cudnn_version": 92400
+  },
+  "features": {
+    "sha256": "5f05e126ec60a06114e576b27dfcba7be209061f211b9c6c52a6851b729913e5",
+    "size_bytes": 415019574,
+    "slides": 694,
+    "patients": 373,
+    "patches": 35366,
+    "official_provenance_verified": true,
+    "input_scope": "provenance-verified features",
+    "raw_image_sources_reverified": false
+  },
+  "training": {
+    "a": {
+      "execution_commit": "8ace2d44b382734219f89e4c31479834d5667a67",
+      "fingerprint": "dd727b23213a91a51b2ae50528a1be1c5a13195eab6012a9dfbb6076c3e5c059",
+      "config": {
+        "seeds": [
+          2,
+          3,
+          5,
+          7,
+          11
+        ],
+        "folds": 5,
+        "epochs": 100,
+        "patience": 10,
+        "min_delta": 0.0001,
+        "learning_rate": 0.0001,
+        "weight_decay": 1e-05,
+        "batch_size": 2,
+        "num_workers": 0,
+        "num_threads": 2,
+        "attention_dim": 128,
+        "threshold": 0.5,
+        "device": "cuda",
+        "bootstrap_resamples": 1000,
+        "heatmap_limit": 6,
+        "heatmap_max_size": 1024,
+        "allow_unverified_features": false,
+        "augmentation_enabled": false
+      },
+      "config_hash": "ff4c5aa021ba592fd9f18fc5cbeae06b502dba26e07bc78f5332631be1ace5c9",
+      "inventory_sha256": "33ef5ffa9710752ee94944511355c4a0bafa573788e2f48c045b978e32463916",
+      "split_hash": "2f5c2969c111b1abe3c64d3928a133391a6e05ba17379716889e7d5603506f1f",
+      "run_sha256": "05cfd22f60c61108646ee337975adefd5f5fb4413902917337b10f081f2c1593",
+      "training": {
+        "files_verified": 161,
+        "manifest_sha256": "2e3253618dc0c0b9d7a12934859476734c8c10f0897ae012b4f68eb0d3ad02ef"
+      },
+      "test": {
+        "files_verified": 1679,
+        "manifest_sha256": "59141f27b3e1252bbd15a32d3c6ba809986d888bf62ed6a902ba1deb345f96b1"
+      }
+    },
+    "y": {
+      "execution_commit": "567a5d09d4ee635dfdeb55914c424a1bcae37654",
+      "fingerprint": "228805947b98e3899e2a5517b30694797291e6b2234118f4657b690cac5425d9",
+      "config": {
+        "seeds": [
+          2,
+          3,
+          5,
+          7,
+          11
+        ],
+        "folds": 5,
+        "epochs": 100,
+        "patience": 10,
+        "min_delta": 0.0001,
+        "learning_rate": 0.0001,
+        "weight_decay": 1e-05,
+        "batch_size": 2,
+        "num_workers": 0,
+        "num_threads": 2,
+        "attention_dim": 128,
+        "dropout_rate": 0.25,
+        "mc_samples": 30,
+        "threshold": 0.5,
+        "device": "cuda",
+        "bootstrap_resamples": 1000,
+        "heatmap_limit": 6,
+        "heatmap_max_size": 1024,
+        "allow_unverified_features": false,
+        "augmentation_enabled": false
+      },
+      "config_hash": "5483a42a422502f7e82b9f38a5776841b372ff9285d81d6736b2bb5150204595",
+      "inventory_sha256": "33ef5ffa9710752ee94944511355c4a0bafa573788e2f48c045b978e32463916",
+      "split_hash": "2f5c2969c111b1abe3c64d3928a133391a6e05ba17379716889e7d5603506f1f",
+      "run_sha256": "a413e1648617e9000ce952c893a91a509c2478222f42477b64a982adba3419ad",
+      "training": {
+        "files_verified": 161,
+        "manifest_sha256": "f1fc8c92c9d74400820c7ebf79f372c4db815571d134631495ceb5ef5a16bdc1"
+      },
+      "test": {
+        "files_verified": 4658,
+        "manifest_sha256": "f4904da48c7e2a047872c76f4769265de352eddca21184b63f759fc0d1ca5a69"
+      }
+    }
+  },
+  "archive_index_sha256": "6829d82a94a96923243c9d0b9146f698ac31e4593f411cf2eba110e742941789",
+  "note": "Hashes refer to the unmodified run files. Public tables use current model names and contain aggregates only."
+}

@@ -2,8 +2,7 @@
 
 AMIL-NoAug measures the effect of training augmentation in a paired
 TCGA-LUSC experiment. Compare it with the augmented AMIL reference using
-the same feature cache, cohort, split files, seeds, and runtime. The source
-revision for this implementation is `eea648b2bbf2a9cf5d1a270facd6f9db8252c0e9`.
+the same feature cache, cohort, split files, seeds, and runtime. The inherited pipeline comes from `eea648b2`. The [December comparison](https://github.com/mragetsars/Lung-WSI-MIL-Research/tree/Model-A-Baseline/docs/results/2026-12-15) distinguishes the baseline reference (`02edc09`) from its paired execution (`8ace2d4`).
 
 | Setting | AMIL-NoAug | Augmented AMIL reference |
 | --- | --- | --- |
@@ -126,4 +125,4 @@ lung-wsi-experiment smoke --no-augmentation --epochs 1 \
 The synthetic software smoke run exercises 25 fits and five primary held-out
 evaluations. Its verified operations include one-view loading, optimization,
 checkpointing and prediction export. These outputs verify the software.
-A TCGA-LUSC performance estimate requires the external full-cohort feature cache.
+The December comparison reports full-cohort results. Repeating training requires the external feature cache.
