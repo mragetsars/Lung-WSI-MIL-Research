@@ -1,8 +1,22 @@
 # Dataset audit
 
-This audit describes the frozen inventory at `6f18b2ecd4822416fbfc79f31f56812f35c10a4f`. The [study](../research/protocol.md) used the verified full-cohort feature cache. The inventory audit and image-level checks below have a narrower scope.
+## Full local verification on 2026-12-20
 
-## Verified delivery state
+The complete TCGA-LUSC collection was available on the research server. All **694 slides** matched the [frozen inventory](../../metadata/dataset_inventory.csv) by GDC file UUID, filename, byte count and MD5 before and after workspace maintenance. The slide files total 109,199,574,365 bytes. These checks cover 347 Normal and 347 Tumor slides from 373 patients.
+
+| Independent check | Observed result |
+| --- | --- |
+| Local OpenSlide audit | 694 readable, 0 unreadable, 0 untested, 0 duplicate records |
+| Sampled regions | 10,635 successful reads at the corners and centre of every level |
+| Pyramid levels | 45 slides with two levels, 559 with three, 90 with four |
+| Reported objective power | 477 slides at 20× and 217 at 40× |
+| Derived patch store | 694 source SHA-256 digests and 35,366 patch coordinates matched the frozen KimiaNet feature file |
+
+The local audit used OpenSlide Python 1.4.6 in strict local mode. Its recorded status was `PASSED_SAMPLED_READABILITY_SIZE_ONLY`. Both full-file MD5 passes ran separately against the declared values. The [local command](#run) combines these checks with `--verify-md5`. Sampling does not verify decoding of every tile or the diagnostic content of the slides. The raw images and local file-level reports remain on the server.
+
+## Original delivery evidence
+
+The following table describes the inventory at `6f18b2ecd4822416fbfc79f31f56812f35c10a4f`. The repository retains that snapshot so the offline audit can replay the evidence available at delivery. Its two recorded observations predate the full local verification.
 
 | Item | Result and scope |
 | --- | --- |
@@ -14,8 +28,8 @@ This audit describes the frozen inventory at `6f18b2ecd4822416fbfc79f31f56812f35
 | Prior image evidence | 2 OpenSlide probe + MD5 successes recorded in the supplied archive |
 | Other images | 692 untested; geometry and readability `NA` |
 | Fresh WSI inspections in this delivery | 0; no raw images available |
-| Current presence/absence | Unknown for all 694 files |
-| Duplicate scope | No duplicate logical identities or declared MD5s; full local hashing pending |
+| Presence at delivery | Unknown for all 694 files |
+| Duplicate scope | No duplicate logical identities or declared MD5s; full local hashing was pending at delivery |
 
 The two prior observations are **imported evidence**, not independently repeated
 image measurements. Both report 20x objective power, MPP X/Y 0.5015 and two levels.
