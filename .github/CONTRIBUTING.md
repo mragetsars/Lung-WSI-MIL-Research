@@ -34,10 +34,10 @@ attribution; it does not create a cryptographic signature or establish authorshi
 
 ## Branches and commits
 
-`Model-Z-Integrated` is the default branch. Its starting point is the
-three-view AMIL reference. Use `Model-A-Baseline` for the Original-only
-comparison and the X and Y branches for the respective robustness and
-uncertainty experiments. Base short-lived branches on the model they affect.
+`Model-A-Baseline` is the default branch and provides the baseline for both
+comparisons. Use `Model-X-Robustness-Enhanced` for robustness experiments and
+`Model-Y-Uncertainty-Aware` for uncertainty experiments. Base short-lived
+branches on the model they affect.
 The [pipeline history](../docs/development/pipeline-history.md) records the source
 repository's original branch and tag names.
 
