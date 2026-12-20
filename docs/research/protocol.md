@@ -85,3 +85,7 @@ PYTHONPATH=src python -m lung_wsi_mil.workflows.robust_ensemble \
 ```
 
 See the [verification guide](../workflows/experiments.md) for the distinction between public aggregate checks and private artifact replay.
+
+## Supplementary experiments
+
+The [supplement](robustness/README.md) evaluates the contributions of model averaging, the training recipe and consistency. It also distinguishes removing a family from the evaluation average from excluding it during training. All additional analyses are exploratory. They leave the original 12-condition benchmark and selected checkpoints unchanged.

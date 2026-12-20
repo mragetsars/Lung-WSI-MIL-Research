@@ -71,6 +71,8 @@ Each family averages three severities. The drop in AUROC from clean to perturbed
 
 ![X retains higher AUROC across all twelve conditions. The largest gap occurs at JPEG level 3.](comparison.svg)
 
+See the [supplementary analysis](../research/robustness/README.md) for matched controls, retraining with individual families excluded, additional pixel transformations and errors by class.
+
 ## Reading the metrics
 
 - AUROC measures ranking across thresholds. AP is average precision. Sensitivity and specificity use Tumor as the positive class. `ba` averages those two rates.

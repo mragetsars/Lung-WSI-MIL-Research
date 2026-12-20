@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="416" viewBox="0 0 1040 416" role="img" aria-labelledby="title desc">
+<title id="title">Reduction in AUROC loss under perturbation</title>
+<desc id="desc">The first two rows compare X with A. The last four rows show successive changes. Patient bootstrap intervals cross zero for training settings and consistency.</desc>
+<style>text{font-family:Arial,sans-serif;font-size:17px;fill:#24292f}.bar{stroke:#17659f;fill:#17659f}.rule{stroke:#8b949e}.head{font-weight:bold}@media(prefers-color-scheme:dark){text{fill:#e6edf3}.bar{stroke:#79c0ff;fill:#79c0ff}}</style>
+<text x="10" y="26" class="head">X versus A</text>
+<text x="325" y="26" class="head">Reduction in AUROC loss →</text>
+<text x="759" y="26" class="head">Estimate  [95% CI]</text>
+<line x1="10" y1="132" x2="1020" y2="132" class="rule"/>
+<text x="10" y="164" class="head">Successive changes</text>
+<line x1="325.0" y1="38" x2="325.0" y2="361" class="rule" stroke-width="1.8"/>
+<text x="325.0" y="388" text-anchor="middle">0.00</text>
+<line x1="445.0" y1="38" x2="445.0" y2="361" class="rule" stroke-dasharray="3 5" opacity=".55"/>
+<text x="445.0" y="388" text-anchor="middle">0.01</text>
+<line x1="565.0" y1="38" x2="565.0" y2="361" class="rule" stroke-dasharray="3 5" opacity=".55"/>
+<text x="565.0" y="388" text-anchor="middle">0.02</text>
+<line x1="685.0" y1="38" x2="685.0" y2="361" class="rule" stroke-dasharray="3 5" opacity=".55"/>
+<text x="685.0" y="388" text-anchor="middle">0.03</text>
+<text x="10" y="70" >All 12 settings</text>
+<text x="759" y="70" >+0.0244  [+0.0165, +0.0319]</text>
+<g class="bar" stroke-width="2.5">
+<line x1="522.9395394868" y1="64" x2="707.7104469424" y2="64" />
+<line x1="522.9395394868" y1="58" x2="522.9395394868" y2="70" />
+<line x1="707.7104469424" y1="58" x2="707.7104469424" y2="70" />
+<circle cx="617.617765222" cy="64" r="5"/></g>
+<text x="10" y="112" >Excluding JPEG</text>
+<text x="759" y="112" >+0.0076  [+0.0020, +0.0130]</text>
+<g class="bar" stroke-width="2.5">
+<line x1="349.37784239812" y1="106" x2="481.32932038" y2="106" />
+<line x1="349.37784239812" y1="100" x2="349.37784239812" y2="112" />
+<line x1="481.32932038" y1="100" x2="481.32932038" y2="112" />
+<circle cx="415.6658692516" cy="106" r="5"/></g>
+<text x="10" y="206" >Fold averaging</text>
+<text x="759" y="206" >+0.0049  [+0.0002, +0.0096]</text>
+<g class="bar" stroke-width="2.5">
+<line x1="327.444117742588" y1="200" x2="440.1087904822" y2="200" />
+<line x1="327.444117742588" y1="194" x2="327.444117742588" y2="206" />
+<line x1="440.1087904822" y1="194" x2="440.1087904822" y2="206" />
+<circle cx="383.49387307132" cy="200" r="5"/></g>
+<text x="10" y="250" >Training settings</text>
+<text x="759" y="250" >−0.0010  [−0.0048, +0.0024]</text>
+<g class="bar" stroke-width="2.5">
+<line x1="267.2734241716" y1="244" x2="354.32506104448" y2="244" />
+<line x1="267.2734241716" y1="238" x2="267.2734241716" y2="250" />
+<line x1="354.32506104448" y1="238" x2="354.32506104448" y2="250" />
+<circle cx="312.59140409716" cy="244" r="5"/></g>
+<text x="10" y="294" >Adding perturbed views</text>
+<text x="759" y="294" >+0.0181  [+0.0129, +0.0233]</text>
+<g class="bar" stroke-width="2.5">
+<line x1="479.89212150879996" y1="288" x2="604.8947946208" y2="288" />
+<line x1="479.89212150879996" y1="282" x2="479.89212150879996" y2="294" />
+<line x1="604.8947946208" y1="282" x2="604.8947946208" y2="294" />
+<circle cx="542.4882674392" cy="288" r="5"/></g>
+<text x="10" y="338" >Adding consistency</text>
+<text x="759" y="338" >+0.0024  [−0.0003, +0.0049]</text>
+<g class="bar" stroke-width="2.5">
+<line x1="321.228605662312" y1="332" x2="383.83745636416" y2="332" />
+<line x1="321.228605662312" y1="326" x2="321.228605662312" y2="338" />
+<line x1="383.83745636416" y1="326" x2="383.83745636416" y2="338" />
+<circle cx="354.04422061516" cy="332" r="5"/></g>
+</svg>

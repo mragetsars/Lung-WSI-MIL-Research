@@ -26,7 +26,7 @@ Both models received the same patch locations and the same perturbed pixels. Mod
 
 On the tumor slide, the stain transform increased the hematoxylin gain by 34% and decreased the eosin gain by 34% across all 24 patches. On the normal slide, a Gaussian blur with a 2.5-pixel radius affected 21 of 60 patches around a reproducibly chosen location. The outlined patch is inside that region.
 
-The same normal patch also illustrates the two perturbation families held out of training. Each transformation starts from the original pixels.
+The same normal patch illustrates two different kinds of shift. Training included JPEG quality 55. Quality 30 tests stronger compression. Gaussian noise was absent from training. Each transformation starts from the original pixels.
 
 | Original | JPEG quality 30 | Gaussian noise, SD 9 |
 | :---: | :---: | :---: |

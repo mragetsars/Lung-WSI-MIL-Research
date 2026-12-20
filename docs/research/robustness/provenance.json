@@ -1,0 +1,79 @@
+{
+  "study": "Exploratory robustness supplement",
+  "date": "2026-12-20",
+  "base_commit": "be46fdb5cf955f8b5bad304cd66135a70fb02f81",
+  "frozen_source_overlay": "44c30119437bfffd7d6f1e18a5a54cc23c2a1f42",
+  "primary_report_sha256": "ab5b7c83f8b36c888c8ba1905b1bed38a970ed5edcf9e2e518d7a8c47c86d7b7",
+  "holdout": {
+    "rows": 9087,
+    "fits": 75,
+    "fingerprint": "c321afe57f8031aa534f86a1bd8ce29f317c9c67ea6c6bb6aa04a4930073f5cc",
+    "manifest_sha256": "b6032e17a9ed85863a84037236e7238d1487032297fbfe6a6e1ba56c20e34e47",
+    "scores_sha256": "2041241b4573305a4be157a8ece445ae70649be2bce8e9bfff061d5e42d11e17",
+    "fit_source_sha256": "dd1a16c6ba8913086c6dae56d5e5914b1f1ecb593516bc2eaf95cca9245c238e",
+    "omitted": [
+      "jpeg",
+      "stain",
+      "defocus"
+    ]
+  },
+  "pixel_stress": {
+    "slides": 466,
+    "patches": 23918,
+    "sha256": "dc8e6acd550d192cf65dd26179b2da77ac5476ef357d15df30c9fbc88685240e",
+    "plan": "f9de2c364b4c138937b5228f5029627d108f4eecfb1defa105bdf4eedf7d0864",
+    "conditions": [
+      "gamma_1.5",
+      "horizontal_9px"
+    ],
+    "encoder_sha256": "f4972513e308d3197fb940177ca607bb9bb8f82690eadaec1e76190ef8b68375",
+    "pillow": "12.3.0",
+    "environment": {
+      "python": "3.12.14",
+      "system": "Windows",
+      "machine": "AMD64",
+      "device": "cuda:0",
+      "device_name": "NVIDIA GeForce RTX 4070 Ti SUPER",
+      "versions": {
+        "torch": "2.14.0+cu130",
+        "torchvision": "0.29.0+cu130",
+        "numpy": "2.3.5",
+        "pandas": "2.3.3",
+        "scikit-learn": "1.8.0",
+        "h5py": "3.16.0",
+        "matplotlib": "3.10.8"
+      },
+      "num_threads": 4,
+      "deterministic_algorithms": true,
+      "float32_matmul_precision": "highest",
+      "tf32": false,
+      "cublas_workspace_config": ":4096:8",
+      "cuda_runtime": "13.0",
+      "cuda_device_count": 1,
+      "cudnn_version": 92400
+    }
+  },
+  "bootstrap": {
+    "patient_clusters": 250,
+    "seed": 54421,
+    "draws": 10000,
+    "percentiles": [
+      2.5,
+      97.5
+    ]
+  },
+  "executed_scripts_sha256": {
+    "family_holdout.py": "093aab34455902d236b27e4dfc99dc8a72d8c650b190708f2dedbd47af4244c0",
+    "new_shifts.py": "ba5e6ccb12bd851cdefb9e3ee5b0f9dfe9cc5c22b859a86321c85a6abf4430d3",
+    "audit_robustness.py": "8927631c987bd7029a820aaa4a899caf3a9c50a9ded39cade48121f3419d3f53"
+  },
+  "sha256": {
+    "contrasts.csv": "6ca4f7166a4d35398f1011d1812f9a6318493599b6a10b6994c13742d20b8fe6",
+    "effects.svg": "cb21e8ab638f599956c2740f2fe23bb0fc9394967f0cb532af88c6a2a568fd6e",
+    "epochs.csv": "0439e4f58a21d9ac2037c4c980f8c5b62f68ce27e3cb80a590ec14c889793111",
+    "errors.csv": "bb39527dff536f1eb6c644be7b3eba4247a20e231d99e852a6c8565b9879fcab",
+    "fits.csv": "07743b2b15bb77d28ce5a44306899a28ddf59a23ac80ac4eb4930a9fc087ef55",
+    "means.csv": "a9b51d5fd719009e14a8ab06d9ffaec1a535ccfb4ea0af5ce742ca245d2d1907",
+    "splits.csv": "50267891a0fdb59fe162264d91b63e1a31938522e0ef5c779b3bef70c6e01d7d"
+  }
+}

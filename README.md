@@ -121,6 +121,12 @@ Both methods scored the same test observations. Each change is **X minus A**. Ar
 
 X gained 0.0372 AUROC across 12 perturbations. Its average loss from clean to perturbed slides was 0.0047, compared with 0.0291 for A. The largest gain was under JPEG compression. The comparison includes both training changes and fold averaging.
 
+### What explains the gain?
+
+The [supplementary experiments](docs/research/robustness/README.md) separate fold averaging, training settings, perturbed views and consistency. The reduction in AUROC loss fell from **0.0244** across all 12 conditions to **0.0076** [0.0020, 0.0130] after excluding JPEG from evaluation. Adding perturbed views accounted for the largest step. The interval for the additional reduction from consistency included zero.
+
+We also retrained with one perturbation family omitted at a time and evaluated the frozen models under gamma darkening and horizontal blur. Under horizontal blur, X retained 0.9194 AUROC but specificity fell to 61.6%. These exploratory tests use the same patients and are separate from the primary benchmark.
+
 ### Results by split
 
 ![Clean held-out AUROC by seed for Models A and X](docs/results/test.svg)
